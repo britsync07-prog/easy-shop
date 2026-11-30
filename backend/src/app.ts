@@ -24,6 +24,7 @@ import { registerSystemRoutes } from "./modules/system/system.routes.js";
 import { registerInventoryRoutes } from "./modules/inventory/inventory.routes.js";
 import { registerCustomerRoutes } from "./modules/customers/customers.routes.js";
 import { registerAiReplyRoutes } from "./modules/ai-replies/ai-replies.routes.js";
+import { registerMetaRoutes } from "./modules/meta/meta.routes.js";
 import { isDatabaseError } from "./shared/db.js";
 import { OnboardingError } from "./modules/onboarding/onboarding.service.js";
 
@@ -37,6 +38,9 @@ export async function buildApp() {
         "res.headers.set-cookie",
         "password",
         "passwordHash",
+        "metaAppSecret",
+        "app_secret",
+        "signed_request",
       ],
     },
     bodyLimit: 15 * 1024 * 1024,
@@ -101,5 +105,7 @@ export async function buildApp() {
   await app.register(registerGuestOrders, { prefix: "/api/v1/storefront" });
   await app.register(registerSellerOrders, { prefix: "/api/v1/orders" });
   await app.register(registerSellerReviews, { prefix: "/api/v1/reviews" });
+  await app.register(registerMetaRoutes, { prefix: "/api/meta" });
+  await app.register(registerMetaRoutes, { prefix: "/api/v1/meta" });
   return app;
 }

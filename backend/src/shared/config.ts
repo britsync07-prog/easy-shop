@@ -18,6 +18,12 @@ const result = z
     OPENAI_API_KEY: z.string().default(""),
     OPENAI_MODEL: z.string().default("gpt-4o-mini"),
     AI_REPLY_PROVIDER: z.enum(["openai", "rule"]).default("openai"),
+    META_APP_ID: z.string().default("910573538675851"),
+    META_APP_SECRET: z.string().default(""),
+    META_WEBHOOK_VERIFY_TOKEN: z.string().default(""),
+    META_REDIRECT_URI: z
+      .string()
+      .default("https://nobleshop.uk/api/meta/pages/callback"),
   })
   .safeParse(process.env);
 if (!result.success)
@@ -36,4 +42,8 @@ export const config = {
   openaiApiKey: env.OPENAI_API_KEY,
   openaiModel: env.OPENAI_MODEL,
   aiReplyProvider: env.AI_REPLY_PROVIDER,
+  metaAppId: env.META_APP_ID,
+  metaAppSecret: env.META_APP_SECRET,
+  metaWebhookVerifyToken: env.META_WEBHOOK_VERIFY_TOKEN,
+  metaRedirectUri: env.META_REDIRECT_URI,
 };

@@ -1,4 +1,4 @@
-﻿export type ModuleStatus = "active";
+export type ModuleStatus = "active";
 
 export type BackendModule = {
   key: string;
@@ -56,5 +56,19 @@ export const backendModules: BackendModule[] = [
     apiBase: "/api/v1/storefront",
     apiDoc: "storefront.md",
     phase: "p0",
+  },
+  {
+    key: "meta",
+    name: "Meta / Facebook Platform Integration",
+    status: "active",
+    owns: [
+      "Meta OAuth callback",
+      "Meta Webhook verification & ingestion",
+      "Deauthorization callback",
+      "Data deletion callback",
+    ],
+    apiBase: "/api/meta",
+    apiDoc: "meta.md",
+    phase: "foundation",
   },
 ];
