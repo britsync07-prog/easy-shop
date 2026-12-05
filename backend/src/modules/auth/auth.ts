@@ -12,7 +12,7 @@ import { MongoServerError } from "mongodb";
 import { z } from "zod";
 import { connectDb, transaction } from "../../shared/db.js";
 import { config } from "../../shared/config.js";
-import { sendPasswordResetCode } from "../../shared/email.js";
+import { EmailDeliveryError, sendPasswordResetCode } from "../../shared/email.js";
 import { acceptStaffInvitation } from "../team/team.routes.js";
 import { shopRoles, type ShopRole } from "../../shared/roles.js";
 
@@ -384,6 +384,16 @@ export async function registerAuthRoutes(app: FastifyInstance) {
         message: "No account found with this email address.",
       });
     }
+    if (
+      config.nodeEnv === "production" &&
+      (!config.resendApiKey || !config.emailFrom)
+    ) {
+      return reply.code(503).send({
+        code: "EMAIL_UNAVAILABLE",
+        message:
+          "Password reset email is not available yet. Please contact support for account recovery.",
+      });
+    }
 
     // 1-minute rate-limit cooldown
     const existing = await db
@@ -431,6 +441,12 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       await db
         .collection<PasswordResetOtp>("passwordResetOtps")
         .deleteOne({ email: input.email, otpHash: digest(otp) });
+      if (error instanceof EmailDeliveryError)
+        return reply.code(503).send({
+          code: "EMAIL_UNAVAILABLE",
+          message:
+            "We could not send a password reset email. Please try again later or contact support.",
+        });
       throw error;
     }
 

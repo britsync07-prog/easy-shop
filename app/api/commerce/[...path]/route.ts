@@ -252,6 +252,8 @@ async function forward(
         OTP_NOT_FOUND:
           "No verification code was requested for this email. Please request a code first.",
         RATE_LIMITED: "Please wait a moment before requesting another code.",
+        EMAIL_UNAVAILABLE:
+          "Password reset email is temporarily unavailable. Please try again later or contact support.",
         TOO_MANY_ATTEMPTS:
           "Too many incorrect attempts. Please request a new code.",
         ACCOUNT_NOT_FOUND: "No account found with this email address.",

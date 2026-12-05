@@ -178,12 +178,25 @@ export default function OnboardingExperience({
     const id =
       new URLSearchParams(window.location.search).get("shop") ??
       rememberedShop();
+    const metaOutcome = new URLSearchParams(window.location.search).get("meta");
     if (id) {
       service
         .get(id, controller.signal)
         .then((next) => {
           if (active) {
             accept(next);
+            if (metaOutcome === "connected")
+              setNotice(
+                "Facebook and Instagram are connected. Continue setting up your shop.",
+              );
+            if (metaOutcome === "no_pages")
+              setError(
+                new ApiError(
+                  400,
+                  "META_PAGE_REQUIRED",
+                  "Meta did not return an eligible Facebook Page. Choose a Page you manage, then try connecting again.",
+                ),
+              );
             setStep(
               next.shop.status === "launched"
                 ? 6
@@ -352,7 +365,7 @@ export default function OnboardingExperience({
     setError(null);
     setNotice("");
     try {
-      const { url } = await metaService.connect(state.shop.id);
+      const { url } = await metaService.connect(state.shop.id, "onboarding");
       window.location.assign(url);
     } catch (e) {
       setError(e as ApiError);

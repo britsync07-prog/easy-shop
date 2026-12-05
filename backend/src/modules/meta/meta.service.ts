@@ -7,7 +7,7 @@ import { matchImageToProduct, type ConversationDocument, type ImageProductMatch,
 export interface DataDeletionResponse { url: string; confirmation_code: string; }
 export interface WebhookVerificationResult { valid: boolean; challenge?: string; }
 export interface SignedRequestPayload { algorithm?: string; issued_at?: number; user_id?: string; [key: string]: unknown; }
-type OAuthState = { _id: string; shopId: string; userId: string; expiresAt: Date; createdAt: Date; };
+type OAuthState = { _id: string; shopId: string; userId: string; returnTo?: "onboarding"; expiresAt: Date; createdAt: Date; };
 type MetaConnection = {
   _id: string; shopId: string; pageId: string; pageName: string; instagramId?: string; instagramUsername?: string;
   token: string; tokenExpiresAt?: string; status: "connected" | "disconnected"; createdAt: string; updatedAt: string;
@@ -82,11 +82,11 @@ export const metaService = {
     const member = await db.collection<{ _id: string }>("shopStaff").findOne({ shopId, userId, status: "active", role: { $in: ["admin", "marketer"] } }, { projection: { _id: 1 } });
     if (!member) throw Object.assign(new Error("Your role does not allow Meta connections."), { statusCode: 403 });
   },
-  async startOAuth(shopId: string, userId: string) {
+  async startOAuth(shopId: string, userId: string, returnTo?: "onboarding") {
     await this.assertConnectionAccess(shopId, userId);
     const db = await connectDb();
     const state = randomBytes(32).toString("hex");
-    await db.collection<OAuthState>("metaOAuthStates").insertOne({ _id: hash(state), shopId, userId, expiresAt: new Date(Date.now() + 10 * 60_000), createdAt: new Date() });
+    await db.collection<OAuthState>("metaOAuthStates").insertOne({ _id: hash(state), shopId, userId, ...(returnTo === "onboarding" ? { returnTo } : {}), expiresAt: new Date(Date.now() + 10 * 60_000), createdAt: new Date() });
     const url = new URL(`https://www.facebook.com/${config.metaGraphApiVersion}/dialog/oauth`);
     url.searchParams.set("client_id", config.metaAppId);
     url.searchParams.set("redirect_uri", config.metaRedirectUri);
@@ -130,8 +130,29 @@ export const metaService = {
       );
       saved.push(page.id);
     }
-    await collections(db).audit.insertOne({ _id: randomUUID(), shopId: stored.shopId, actor: "owner", actorId: stored.userId, action: "meta.connected", targetType: "meta_connection", targetId: saved.join(","), metadata: { pageCount: saved.length }, createdAt: now() });
-    return { shopId: stored.shopId, pages: saved.length };
+    const completedAt = now();
+    if (saved.length) {
+      await collections(db).channels.updateOne(
+        { shopId: stored.shopId, provider: "meta" },
+        {
+          $set: { status: "connected", updatedAt: completedAt },
+          $unset: { reason: "" },
+          $setOnInsert: {
+            _id: randomUUID(),
+            shopId: stored.shopId,
+            provider: "meta",
+            createdAt: completedAt,
+          },
+        },
+        { upsert: true },
+      );
+      await db.collection<{ _id: string; onboardingStep?: string }>("shops").updateOne(
+        { _id: stored.shopId, onboardingStep: "channels" },
+        { $set: { onboardingStep: "ai_mode", updatedAt: completedAt } },
+      );
+    }
+    await collections(db).audit.insertOne({ _id: randomUUID(), shopId: stored.shopId, actor: "owner", actorId: stored.userId, action: saved.length ? "meta.connected" : "meta.connection_no_pages", targetType: "meta_connection", targetId: saved.join(","), metadata: { pageCount: saved.length }, createdAt: completedAt });
+    return { shopId: stored.shopId, pages: saved.length, returnTo: stored.returnTo };
   },
   async processWebhookEvent(payload: unknown) {
     const body = payload as { object?: string; entry?: Array<{ id?: string; messaging?: Array<{ sender?: { id?: string }; recipient?: { id?: string }; timestamp?: number; message?: { mid?: string; text?: string; attachments?: Array<{ type?: string; payload?: { url?: string } }> }; }>; changes?: Array<{ field?: string; value?: Record<string, unknown> }> }> };

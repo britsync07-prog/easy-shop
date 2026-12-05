@@ -178,12 +178,24 @@ test.describe("Onboarding and Product Validation UX", () => {
     await expect(connectBtn).toBeVisible();
     await expect(skipBtn).toBeVisible();
 
-    // Clicking Connect must NOT fake a successful connection; it communicates dev status
+    // Clicking Connect starts OAuth instead of displaying a local-only warning.
+    const onboardingUrl = page.url();
+    let metaConnectRequested = false;
+    await page.route(
+      "**/api/commerce/meta/*/connect?returnTo=onboarding",
+      async (route) => {
+        metaConnectRequested = true;
+        await route.fulfill({
+          json: { url: "http://localhost:3000/meta-oauth-started" },
+        });
+      },
+    );
     await connectBtn.click();
+    await expect.poll(() => metaConnectRequested).toBe(true);
+    await expect(page).toHaveURL(/\/meta-oauth-started/);
+    await page.goto(onboardingUrl);
     await expect(
-      page.getByText(
-        "Meta connection is not configured in this development environment.",
-      ),
+      page.getByRole("heading", { name: "Connect Facebook & Instagram" }),
     ).toBeVisible();
 
     // Skip allows proceeding without Meta

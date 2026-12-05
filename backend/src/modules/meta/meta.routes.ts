@@ -44,7 +44,12 @@ export async function registerMetaRoutes(app: FastifyInstance) {
       return reply
         .code(401)
         .send({ code: "AUTH_REQUIRED", message: "Log in to connect Meta." });
-    return metaService.startOAuth(shopId, request.authUser.id);
+    const returnTo = (request.query as { returnTo?: string }).returnTo;
+    return metaService.startOAuth(
+      shopId,
+      request.authUser.id,
+      returnTo === "onboarding" ? "onboarding" : undefined,
+    );
   });
   app.get("/:shopId/connections", async (request, reply) => {
     const { shopId } = request.params as { shopId: string };
@@ -127,9 +132,18 @@ export async function registerMetaRoutes(app: FastifyInstance) {
     }
 
     const result = await metaService.handleOAuthCallback(code, state);
-    return reply.redirect(
-      `${config.appOrigin}/settings?meta=connected&pages=${result.pages}`,
+    const destination = new URL(
+      result.returnTo === "onboarding" ? "/onboarding" : "/settings",
+      config.appOrigin,
     );
+    destination.searchParams.set(
+      "meta",
+      result.pages ? "connected" : "no_pages",
+    );
+    destination.searchParams.set("pages", String(result.pages));
+    if (result.returnTo === "onboarding")
+      destination.searchParams.set("shop", result.shopId);
+    return reply.redirect(destination.toString());
   });
 
   // 4. Meta Deauthorization Callback (POST)
