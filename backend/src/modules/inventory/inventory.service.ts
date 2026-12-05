@@ -9,6 +9,7 @@ import {
   type ProductDocument,
   type VariantDocument,
 } from "../../shared/models.js";
+import { imageVectorFromDataUrl } from "../../shared/image-vectors.js";
 import type { ProductInput, AdjustmentInput } from "./inventory.validators.js";
 type Product = ProductDocument &
   Omit<ProductInput, "price" | "variants" | "status"> & {
@@ -392,8 +393,12 @@ export const inventoryService = {
         }
         const shop = await c.shops.findOne({ _id: shopId }, { session });
         const { variants, ...fields } = input;
+        const imageVectors = (
+          await Promise.all(input.images.map(imageVectorFromDataUrl))
+        ).filter((vector): vector is number[] => vector !== null);
         const record = {
           ...fields,
+          imageVectors,
           price: money(input.price),
           updatedAt: now,
           version: version + 1,

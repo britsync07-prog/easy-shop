@@ -89,7 +89,7 @@ Catalog product objects now include their canonical `slug` as an additive field.
 
 Auth: Shop-specific browser capability, separate from merchant login. Mutations require APP_ORIGIN. A different browser has a different private conversation. Clearing cookies loses guest access; cross-device chat recovery is outside this minimal flow.
 
-Side effects: Incoming messages appear in the merchant Inbox. Staff messages are transactionally persisted to the same stream, which the buyer UI polls while visible. This is real in-platform delivery, not email, Meta or push delivery. Replaying a request ID with the same body returns the original message; changed content conflicts. Session and message creation are rate limited.
+Side effects: Incoming messages appear in the merchant Inbox. Product images are matched locally against that shop's uploaded product-image vectors; customer image data is analysed in memory and is not persisted. A confident match returns a current price/availability reply. With the shop AI mode set to `auto_low_risk`, the configured AI provider can continue the storefront conversation using only the matched product, live inventory and its scoped conversation history; ambiguous or sensitive requests remain unanswered for staff review. Staff messages are transactionally persisted to the same stream, which the buyer UI polls while visible. This is real in-platform delivery, not email, Meta or push delivery. Replaying a request ID with the same body returns the original message; changed content conflicts. Session and message creation are rate limited.
 
 Audit/timeline: Buyer messages and staff replies append scoped events and update lastActivityAt. Buyer output excludes internal records.
 

@@ -1,8 +1,8 @@
-# Social commerce workspace
+# Easy Shop social-commerce platform
 
 Frontend foundation for an AI-first F-commerce operating system. Read `docs/product-map.md` before extending a feature. Official PDFs in the repository root are the source of truth; extracted text is in `docs/prd-extracted`.
 
-## Run
+## Run locally
 
 Use Node.js 22 LTS or newer and npm.
 
@@ -22,7 +22,19 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Public and auth demonstrations render without external credentials. For connected setup and storefront data, configure the existing private backend environment and run `npm install` and `npm run dev` from `backend/` in a second terminal. The server-only `BACKEND_API_URL` defaults to http://127.0.0.1:4000; see `.env.example`. Geist is packaged locally. Browser automation requires a one-time Chromium download.
+Copy `.env.example` to `.env`, and `backend/.env.example` to `backend/.env`. Set the database and provider values, then run `npm install && npm run dev` here and `npm install && npm run dev` in `backend/`. The server-only `BACKEND_API_URL` defaults to http://127.0.0.1:4000. Browser automation requires a one-time Chromium download.
+
+## Production launch
+
+Set `NODE_ENV=production`, HTTPS `APP_ORIGIN`, `BACKEND_API_URL`, a MongoDB replica-set/Atlas URI, OpenAI credentials, Meta app/webhook/CAPI credentials, the Meta encryption key, Resend sender credentials, and Stripe subscription credentials/Price IDs in the two env files. Configure Stripe's webhook as `https://your-domain/api/billing/webhook`. Then run:
+
+```sh
+docker compose up --build -d
+```
+
+The compose file publishes the frontend on port 3000 and keeps the backend loopback-only on port 4000. Terminate HTTPS at a reverse proxy and set `APP_ORIGIN` to that public origin. Confirm `/api/v1/health/ready` before routing traffic. Meta OAuth, webhook callbacks, app review, courier credentials, payment-provider credentials, and Meta ad-account/CAPI access remain external provider setup steps.
+
+Before the deploy, run `npm --prefix backend run preflight:production` with the real production environment loaded. It validates required server-side values and HTTPS URLs, but does not replace live provider/webhook verification.
 
 ## Structure
 
@@ -61,7 +73,7 @@ tests/                       Route, keyboard, mobile and accessibility checks
 
 The frontend now connects to the existing Fastify/MongoDB onboarding and storefront APIs through a typed service layer and allowlisted server bridge. Local `/onboarding` saves real development data; `/store/:subdomain` and its product routes read published catalogs. Dashboard shows a saved shop or a guided new-user state. Public product scenes remain fictional demonstrations. Auth forms now use real HttpOnly sessions. Onboarding is linked to the authenticated owner. Public storefront reads remain available.
 
-The command trigger and Ctrl/Cmd+K open a page finder. AI reply drafting is connected to the configured OpenAI provider with explicit human approval and separate storefront send. Setup forms send supported fields to the backend; database credentials remain server-side. Inventory and Customer Management now connect to real Atlas-backed APIs. Administration requires an authenticated shop owner. Storefront messaging is connected to Inbox and reviewed AI replies. See [the Customer and motion report](docs/customer-motion-phase.md).
+The command trigger and Ctrl/Cmd+K open a page finder. AI reply drafting is connected to the configured OpenAI provider with explicit human approval and separate storefront send. Setup forms send supported fields to the backend; database credentials remain server-side. Inventory, customers, delivery, payments, marketing, ads configuration, AI Studio, analytics, team access, Meta, and reviewed AI replies are live modules. Administration requires authenticated shop access with roles. Storefront messaging, coupons, order checkout, and browser Pixel page views are connected to the backend.
 
 ## Design system
 

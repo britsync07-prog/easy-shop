@@ -1,10 +1,10 @@
 # Backend: Fastify + TypeScript + MongoDB
 
-This is the imported onboarding-backend slice, migrated to the native MongoDB driver. Authentication and the Inventory, Customer and AI Reply modules are not implemented in this branch. Do not expose unauthenticated onboarding mutations as a production seller administration API.
+Fastify + MongoDB backend for Easy Shop. It implements authenticated seller administration, onboarding, inventory, customers, inbox/AI replies, orders, delivery, payments, marketing, analytics, team roles, Meta connections, Ads tracking settings, and AI Studio. Seller mutations require a session and shop-scoped role authorization.
 
 ## Development
 
-From `D:\eshop\backend`:
+From `backend/`:
 
 ```powershell
 npm ci
@@ -30,11 +30,9 @@ npm run test:atlas
 
 Docker Compose now contains only the API and uses the configured Atlas connection. Real env files are excluded from Docker build context and Git. SQL is retained in legacy/postgresql strictly for reference and is never executed by active scripts.
 
-## Known contract limitations retained
+## Provider boundaries
 
-- Both template catalog entries are test-only, not production themes.
-- Onboarding accepts imageUrl/variants/deliveryNotes, but the original backend did not persist them. This migration retains the default-variant behavior; it does not implement product management.
-- Public store lists omit product slugs, so a frontend cannot reliably construct detail links from the listing alone. No slug contract extension was silently added.
-- AI mode is stored configuration, not an AI execution engine.
-- UUID API identifiers are retained. Duplicate owner identifiers now return explicit OWNER_CONFLICT instead of being mislabeled as a subdomain conflict. Decimal amounts retain two-decimal SQL numeric semantics.
-- See docs/mongodb-migration.md for collection mappings and docs/environment-audit.md for credential boundaries.
+- Courier accounts and payment records are operational workflows; a provider-specific courier or payment-gateway adapter still requires the merchant's external credentials and contract.
+- Meta needs HTTPS webhook/OAuth URLs, app review, and page permissions. Tokens are encrypted at rest when `META_TOKEN_ENCRYPTION_KEY` is configured.
+- Ads enables a storefront browser Pixel and first-party order funnel. Campaign attribution and Conversions API require a connected Meta ad account.
+- AI Studio and AI replies require `OPENAI_API_KEY`; both create reviewable drafts and do not autonomously publish.

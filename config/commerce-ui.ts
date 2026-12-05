@@ -1,2 +1,2 @@
-/** Temporary release visibility. Keep order data and APIs intact for re-enabling. */
-export const commerceUi = { orders: false };
+/** Public checkout and seller order controls use the authenticated backend API. */
+export const commerceUi = { orders: true };

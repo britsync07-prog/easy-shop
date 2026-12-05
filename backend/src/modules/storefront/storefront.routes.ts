@@ -2,6 +2,7 @@ import { publicStorefrontContent } from "./content.schema.js";
 import type { FastifyInstance } from "fastify";
 import { connectDb } from "../../shared/db.js";
 import { collections, amount } from "../../shared/models.js";
+import { config } from "../../shared/config.js";
 import { templateCatalog, resolveTemplateId } from "../onboarding/template-catalog.js";
 
 const toSlug = (text: string) =>
@@ -11,11 +12,29 @@ const toSlug = (text: string) =>
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .replace(/-{2,}/g, "-");
+const xml = (value: unknown) => String(value ?? "").replace(/[<>&'\"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[char]!);
 
 export async function registerStorefrontRoutes(app: FastifyInstance) {
+  app.get("/:subdomain/catalog.xml", async (request, reply) => {
+    const { subdomain } = request.params as { subdomain: string };
+    const db = await connectDb(), c = collections(db);
+    const shop = await c.shops.findOne({ subdomain, status: "launched" });
+    if (!shop) return reply.code(404).send({ code: "SHOP_NOT_FOUND", message: "Published shop not found." });
+    const products = await c.products.find({ shopId: shop._id, status: "active" }).sort({ createdAt: -1 }).toArray();
+    const rows = await Promise.all(products.map(async (product) => {
+      const variants = await c.variants.find({ shopId: shop._id, productId: product._id, status: "active" }).toArray();
+      const ledger = variants.length ? await c.ledger.find({ shopId: shop._id, variantId: { $in: variants.map((variant) => variant._id) } }).toArray() : [];
+      const stock = ledger.length ? ledger.reduce((sum, entry) => sum + entry.deltaQuantity, 0) : variants.length ? variants.reduce((sum, variant) => sum + (variant.openingStock || 0), 0) : Number(product.stock || 0);
+      const slug = product.slug || toSlug(product.name) || `product-${product._id}`;
+      const link = `${config.appOrigin}/store/${encodeURIComponent(subdomain)}/products/${encodeURIComponent(slug)}`;
+      const image = (Array.isArray(product.images) && product.images[0]) || product.imageUrl || "";
+      return `<item><g:id>${xml(product._id)}</g:id><g:title>${xml(product.name)}</g:title><g:description>${xml(product.description || product.name)}</g:description><g:availability>${stock > 0 ? "in stock" : "out of stock"}</g:availability><g:condition>new</g:condition><g:price>${xml(amount(product.price).toFixed(2))} ${xml(shop.currency)}</g:price><g:link>${xml(link)}</g:link>${image ? `<g:image_link>${xml(image)}</g:image_link>` : ""}<g:brand>${xml(shop.displayName)}</g:brand></item>`;
+    }));
+    return reply.type("application/xml; charset=utf-8").send(`<?xml version="1.0" encoding="UTF-8"?><rss xmlns:g="http://base.google.com/ns/1.0" version="2.0"><channel><title>${xml(shop.displayName)}</title><link>${xml(config.appOrigin)}</link><description>Easy Shop product catalog</description>${rows.join("")}</channel></rss>`);
+  });
   app.get("/:subdomain", async (request, reply) => {
     const { subdomain } = request.params as { subdomain: string };
-    const c = collections(await connectDb());
+    const db = await connectDb(), c = collections(db);
     const shop = await c.shops.findOne({ subdomain });
     if (!shop) {
       return reply
@@ -35,13 +54,13 @@ export async function registerStorefrontRoutes(app: FastifyInstance) {
         .send({ code: "SHOP_NOT_FOUND", message: "Published shop not found." });
     }
 
-    const documents = await c.products
+    const [documents, tracking] = await Promise.all([c.products
       .find({
         shopId: shop._id,
         ...(isPreview ? {} : { status: "active" }),
       })
       .sort({ createdAt: -1, _id: -1 })
-      .toArray();
+      .toArray(), db.collection<{ shopId: string; enabled: boolean; metaPixelId: string | null }>("adTracking").findOne({ shopId: shop._id })]);
 
     const products = [];
     for (const p of documents) {
@@ -132,6 +151,7 @@ export async function registerStorefrontRoutes(app: FastifyInstance) {
         policyDefaults: shop.policyDefaults,
         selectedTemplateId: template.id,
         content: publicStorefrontContent(isPreview ? shop.storefrontConfig?.draftContent ?? shop.storefrontConfig?.content : shop.storefrontConfig?.content),
+        tracking: !isPreview && tracking?.enabled && tracking.metaPixelId ? { metaPixelId: tracking.metaPixelId } : undefined,
       },
       template,
       products,

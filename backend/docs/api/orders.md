@@ -57,8 +57,8 @@ Request: Strict `{ version, status }`, with a nonnegative integer version from t
 | `new` | `confirmed`, `cancelled` | Confirm reserves stock; cancelling an unconfirmed order has no stock effect. |
 | `confirmed` | `packed`, `cancelled` | Cancelling releases the reservation. |
 | `packed` | `shipped`, `cancelled` | Cancelling releases the reservation. |
-| `shipped` | `delivered` | Delivery records sold stock and clears the reservation. |
-| `delivered`, `cancelled` | None | Terminal in this workflow. |
+| `shipped` | `delivered`, `returned` | Delivery records sold stock and clears the reservation; a return releases the reservation. |
+| `delivered`, `returned`, `cancelled` | None | Terminal in this workflow. |
 
 Response: `{ status, version }`, with the incremented version.
 
@@ -70,4 +70,4 @@ Errors: 400 validation; 401 authentication; 403 origin; 404 shop/order not found
 
 ## Boundaries
 
-Statuses are entered manually by the seller. `delivered` is not an external courier or payment verification. There is no refund, return, post-shipment cancellation, buyer dashboard, receipt-key recovery service or automated customer merge in this phase. Order receipt keys must not be included in URLs, analytics, application logs or public responses. Store and product review eligibility is documented in [storefront.md](storefront.md).
+Statuses can be entered by the seller or synchronized from a local shipment event. A courier `out_for_delivery`, `delivered`, or `returned` event advances a compatible packed/shipped order in the same transaction. `delivered` is not a payment verification. Post-delivery customer refunds and restocking need the separate payments/inventory workflow. Order receipt keys must not be included in URLs, analytics, application logs or public responses. Store and product review eligibility is documented in [storefront.md](storefront.md).

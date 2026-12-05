@@ -23,6 +23,10 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea, Select } from "@/components/ui/fields";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
+import { MetaConnectionPanel } from "./meta-connection";
+import { TeamManagement } from "./team-management";
+import { BillingPanel } from "./billing-panel";
+import { SecurityPanel } from "./security-panel";
 import "@/styles/shop-settings.css";
 
 export default function ShopSettings() {
@@ -309,10 +313,10 @@ function SettingsContent({ shopId }: { shopId: string | null }) {
               </Link>
             </div>
           </section>
-          <p className="settings-note">
-            Team permissions, billing and advanced security controls are planned
-            for a later release.
-          </p>
+          {shopId && <MetaConnectionPanel shopId={shopId} />}
+          {shopId && <TeamManagement shopId={shopId} />}
+          {shopId && <BillingPanel shopId={shopId} />}
+          {shopId && <SecurityPanel shopId={shopId} />}
         </aside>
       </div>
     </PageShell>

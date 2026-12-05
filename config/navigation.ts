@@ -195,8 +195,5 @@ export type ModuleSlug = (typeof navigation)[number]["slug"];
 export const releaseNavigation: ReadonlyArray<(typeof navigation)[number]> =
   navigation.filter(
     (item) =>
-      item.group !== "Growth" &&
-      (commerceUi.orders || item.slug !== "orders") &&
-      item.slug !== "delivery" &&
-      item.slug !== "payments",
+      commerceUi.orders || item.slug !== "orders",
   );

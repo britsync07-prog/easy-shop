@@ -1,5 +1,5 @@
-import { ModuleShell } from "@/components/layout/module-shell";
+import PaymentsWorkspace from "@/components/payments/payments-workspace";
 export const metadata = { title: "Payments" };
 export default function Page() {
-  return <ModuleShell slug="payments" />;
+  return <PaymentsWorkspace />;
 }

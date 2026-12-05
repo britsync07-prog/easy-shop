@@ -12,6 +12,9 @@ import { MongoServerError } from "mongodb";
 import { z } from "zod";
 import { connectDb, transaction } from "../../shared/db.js";
 import { config } from "../../shared/config.js";
+import { sendPasswordResetCode } from "../../shared/email.js";
+import { acceptStaffInvitation } from "../team/team.routes.js";
+import { shopRoles, type ShopRole } from "../../shared/roles.js";
 
 const derive = (password: string, salt: string) =>
   new Promise<Buffer>((resolve, reject) => {
@@ -38,7 +41,10 @@ type Session = {
   userId: string;
   expiresAt: Date;
   createdAt: Date;
+  lastSeenAt?: Date;
 };
+export { shopRoles, type ShopRole } from "../../shared/roles.js";
+type ShopAccess = { shopId: string; role: ShopRole };
 type PasswordResetOtp = {
   _id?: string;
   email: string;
@@ -56,6 +62,7 @@ export const currentActor = () => actorContext.getStore()?.actorId ?? "system";
 declare module "fastify" {
   interface FastifyRequest {
     authUser?: { id: string; name: string; email: string };
+    shopAccess?: ShopAccess;
   }
 }
 const publicUser = (user: User) => ({
@@ -99,6 +106,7 @@ async function resolveSession(request: FastifyRequest) {
   const session = await db
     .collection<Session>("authSessions")
     .findOne({ _id: digest(token), expiresAt: { $gt: new Date() } });
+  if (session) void db.collection<Session>("authSessions").updateOne({ _id: session._id, $or: [{ lastSeenAt: { $lt: new Date(Date.now() - 5 * 60_000) } }, { lastSeenAt: { $exists: false } }] }, { $set: { lastSeenAt: new Date() } });
   return session
     ? db.collection<User>("users").findOne({ _id: session.userId })
     : null;
@@ -110,10 +118,12 @@ export function installAuth(app: FastifyInstance) {
   app.addHook("preHandler", async (request, reply) => {
     const path = request.url.split("?")[0];
     const protectedRoute =
-      /^\/api\/v1\/(onboarding|inventory|customers|inbox|dashboard|orders|reviews)(\/|$)/.test(
+      /^\/api\/v1\/(onboarding|inventory|customers|inbox|dashboard|orders|reviews|delivery|payments|analytics|team|marketing|ai-studio|ads|billing|security|commands)(\/|$)/.test(
         path,
       );
-    const authRoute = path.startsWith("/api/v1/auth/");
+    const authRoute =
+      path.startsWith("/api/v1/auth/") ||
+      /^\/api\/v1\/meta\/[a-f0-9-]{36}\/(connect|connections(?:\/[a-f0-9-]{36})?)/.test(path);
     const ownerPreview =
       path.startsWith("/api/v1/storefront/") &&
       new URL(request.url, "http://localhost").searchParams.get("preview") ===
@@ -150,20 +160,55 @@ export function installAuth(app: FastifyInstance) {
             message: "Invalid shop identifier.",
           });
       const db = await connectDb();
-      if (
-        !(await db
-          .collection("shops")
-          .findOne(
-            { _id: shopId as never, ownerId: user._id },
-            { projection: { _id: 1 } },
-          ))
-      ) {
+      const shop = await db
+        .collection<{ _id: string; ownerId: string }>("shops")
+        .findOne({ _id: shopId }, { projection: { _id: 1, ownerId: 1 } });
+      if (!shop) {
         return reply
           .code(404)
           .send({ code: "SHOP_NOT_FOUND", message: "Shop not found." });
       }
+      const role: ShopRole | null =
+        shop.ownerId === user._id
+          ? "owner"
+          : ((await db
+              .collection<{ role: ShopRole; status: string }>("shopStaff")
+              .findOne(
+                { shopId, userId: user._id, status: "active" },
+                { projection: { role: 1 } },
+              ))?.role ?? null);
+      if (!role)
+        return reply
+          .code(404)
+          .send({ code: "SHOP_NOT_FOUND", message: "Shop not found." });
+      if (!canAccess(role, path, request.method))
+        return reply.code(403).send({
+          code: "FORBIDDEN",
+          message: "Your role does not allow this action.",
+        });
+      request.shopAccess = { shopId, role };
     }
   });
+}
+
+function canAccess(role: ShopRole, path: string, method: string) {
+  if (role === "owner" || role === "admin") return true;
+  const family = path.split("/")[3] ?? "";
+  const readOnly = method === "GET" || method === "HEAD";
+  if (role === "sales")
+    return ["dashboard", "customers", "inbox", "orders", "reviews"].includes(
+      family,
+    );
+  if (role === "packer")
+    return (
+      ["dashboard", "orders", "delivery"].includes(family) ||
+      (family === "inventory" && readOnly)
+    );
+  if (role === "marketer")
+    return ["dashboard", "customers", "inbox", "reviews", "analytics", "marketing", "ai-studio", "ads"].includes(family) &&
+      (readOnly || family === "inbox" || family === "marketing");
+  if (role === "accountant") return ["dashboard", "orders", "payments", "analytics"].includes(family);
+  return ["dashboard", "orders"].includes(family) && readOnly;
 }
 export async function registerAuthRoutes(app: FastifyInstance) {
   const loginSchema = z
@@ -180,6 +225,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   const registerSchema = loginSchema.extend({
     name: z.string().trim().min(2).max(100),
     password: z.string().min(12).max(128),
+    inviteToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   });
   const forgotPasswordSchema = z
     .object({
@@ -286,6 +332,12 @@ export async function registerAuthRoutes(app: FastifyInstance) {
               await database
                 .collection<User>("users")
                 .insertOne(newUser, { session });
+            if (newUser && (input as z.infer<typeof registerSchema>).inviteToken)
+              await acceptStaffInvitation(database, session, {
+                token: (input as z.infer<typeof registerSchema>).inviteToken!,
+                email: newUser.email,
+                userId: newUser._id,
+              });
             if (old)
               await database
                 .collection<Session>("authSessions")
@@ -295,6 +347,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
                 _id: digest(token),
                 userId: user!._id,
                 createdAt: new Date(),
+                lastSeenAt: new Date(),
                 expiresAt: new Date(Date.now() + lifetime * 1000),
               },
               { session },
@@ -372,9 +425,14 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       { upsert: true },
     );
 
-    console.log(
-      `\n==================================================\n[AUTH OTP] Password Reset Verification Code\nTo: ${input.email}\nCode: ${otp}\nValid for 10 minutes.\n==================================================\n`,
-    );
+    try {
+      await sendPasswordResetCode({ to: input.email, code: otp });
+    } catch (error) {
+      await db
+        .collection<PasswordResetOtp>("passwordResetOtps")
+        .deleteOne({ email: input.email, otpHash: digest(otp) });
+      throw error;
+    }
 
     return reply.code(200).send({
       ok: true,
@@ -495,6 +553,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       _id: digest(token),
       userId: user._id,
       createdAt: new Date(),
+      lastSeenAt: new Date(),
       expiresAt: new Date(Date.now() + lifetime * 1000),
     });
     return reply
@@ -526,6 +585,22 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       user: request.authUser,
       shops: shops.map(({ _id, ...shop }) => ({ id: _id, ...shop })),
     };
+  });
+  app.get("/sessions", async (request, reply) => {
+    if (!request.authUser) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Log in to continue." });
+    const current = sessionToken(request);
+    const sessions = await (await connectDb()).collection<Session>("authSessions").find({ userId: request.authUser.id, expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 }).toArray();
+    return { sessions: sessions.map((session) => ({ id: session._id, createdAt: session.createdAt, expiresAt: session.expiresAt, current: Boolean(current && digest(current) === session._id) })) };
+  });
+  app.delete("/sessions/:sessionId", async (request, reply) => {
+    if (!request.authUser) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Log in to continue." });
+    const sessionId = z.string().regex(/^[a-f0-9]{64}$/).safeParse((request.params as { sessionId?: string }).sessionId);
+    if (!sessionId.success) return reply.code(400).send({ code: "VALIDATION_ERROR", message: "Invalid session." });
+    const result = await (await connectDb()).collection<Session>("authSessions").deleteOne({ _id: sessionId.data, userId: request.authUser.id });
+    if (!result.deletedCount) return reply.code(404).send({ code: "SESSION_NOT_FOUND", message: "Session not found." });
+    const current = sessionToken(request);
+    if (current && digest(current) === sessionId.data) reply.header("Set-Cookie", cookie("", 0));
+    return { ok: true };
   });
   app.post("/logout", async (request, reply) => {
     const token = sessionToken(request);

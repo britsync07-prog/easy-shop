@@ -1,5 +1,5 @@
-import { ModuleShell } from "@/components/layout/module-shell";
+import AnalyticsWorkspace from "@/components/analytics/analytics-workspace";
 export const metadata = { title: "Analytics" };
 export default function Page() {
-  return <ModuleShell slug="analytics" />;
+  return <AnalyticsWorkspace />;
 }

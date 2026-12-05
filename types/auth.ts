@@ -1,5 +1,5 @@
 export type LoginInput = { email: string; password: string };
-export type RegisterInput = LoginInput & { name: string };
+export type RegisterInput = LoginInput & { name: string; inviteToken?: string };
 export type AuthResult =
   | { ok: true; message: string }
   | {

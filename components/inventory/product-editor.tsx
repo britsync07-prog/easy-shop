@@ -1,6 +1,6 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- merchant image URLs are user-supplied and may not be in a static Next image allowlist. */
 import { useState, useRef } from "react";
-import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Package,
@@ -71,7 +71,7 @@ export function ProductEditor({
   const [section, setSection] = useState(0);
   const [imagesList, setImagesList] = useState<string[]>(() => {
     const initial = product?.images ?? [];
-    return [initial[0] || "", initial[1] || "", initial[2] || ""];
+    return [initial[0] || "", initial[1] || "", initial[2] || "", initial[3] || "", initial[4] || ""];
   });
   const [slotModes, setSlotModes] = useState<("upload" | "url")[]>(() => {
     const initial = product?.images ?? [];
@@ -79,6 +79,8 @@ export function ProductEditor({
       initial[0]?.startsWith("http") ? "url" : "upload",
       initial[1]?.startsWith("http") ? "url" : "upload",
       initial[2]?.startsWith("http") ? "url" : "upload",
+      initial[3]?.startsWith("http") ? "url" : "upload",
+      initial[4]?.startsWith("http") ? "url" : "upload",
     ];
   });
   const [archiveConfirmed, setArchiveConfirmed] = useState(false);
@@ -132,8 +134,8 @@ export function ProductEditor({
   }
 
   function handleFileUpload(slotIndex: number, file: File) {
-    if (!file.type.startsWith("image/")) {
-      setGeneralError("Please select a valid image file (PNG, JPG, WEBP).");
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size > 8 * 1024 * 1024) {
+      setGeneralError("Choose a PNG, JPG or WEBP image smaller than 8 MB.");
       return;
     }
     const reader = new FileReader();
@@ -469,7 +471,7 @@ export function ProductEditor({
                   <div className="product-media-intro">
                     <h4 className="product-media-heading">Product Images</h4>
                     <p className="field-hint">
-                      Add up to 3 images. Image 1 is <strong>mandatory</strong> and serves as the primary storefront image. Images 2 and 3 are <strong>optional</strong>. You can choose to upload an image from your device or paste an image URL for each slot.
+                      Add up to 5 images. Image 1 is <strong>mandatory</strong> and serves as the primary storefront image. Add front, back, side or detail photos to make image matching more reliable. Only <strong>Upload File</strong> photos are locally indexed for customer image matching; pasted URLs are display-only.
                     </p>
                   </div>
 
@@ -481,7 +483,7 @@ export function ProductEditor({
                   )}
 
                   <div className="product-slots-container">
-                    {[0, 1, 2].map((slotIdx) => {
+                    {[0, 1, 2, 3, 4].map((slotIdx) => {
                       const isRequired = slotIdx === 0;
                       const val = imagesList[slotIdx] || "";
                       const mode = slotModes[slotIdx] || "upload";
@@ -551,7 +553,7 @@ export function ProductEditor({
                                         <Upload size={13} /> Change Image
                                         <input
                                           type="file"
-                                          accept="image/*"
+                                          accept="image/png,image/jpeg,image/webp"
                                           style={{ display: "none" }}
                                           onChange={(e) => {
                                             const file = e.target.files?.[0];

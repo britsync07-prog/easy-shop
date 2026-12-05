@@ -3,9 +3,45 @@ const uuid = "[a-fA-F0-9-]{36}";
 function permitted(path: string, method: string) {
   if (/^storefront\/[a-z0-9-]+\/(checkout|orders\/track)$/.test(path))
     return method === "POST";
+  if (/^storefront\/[a-z0-9-]+\/coupons\/[A-Za-z0-9_-]{3,32}$/.test(path))
+    return method === "GET";
+  if (/^storefront\/[a-z0-9-]+\/catalog\.xml$/.test(path)) return method === "GET";
   if (new RegExp(`^orders/${uuid}$`).test(path)) return method === "GET";
   if (new RegExp(`^orders/${uuid}/${uuid}$`).test(path))
     return method === "PATCH";
+  if (new RegExp(`^meta/${uuid}/(connect|connections)$`).test(path))
+    return method === "GET";
+  if (new RegExp(`^meta/${uuid}/connections/${uuid}$`).test(path)) return method === "DELETE";
+  if (new RegExp(`^delivery/${uuid}/accounts$`).test(path))
+    return method === "GET" || method === "POST";
+  if (new RegExp(`^delivery/${uuid}/accounts/[^/]{2,80}/webhook-secret$`).test(path))
+    return method === "POST";
+  if (new RegExp(`^delivery/${uuid}/shipments$`).test(path))
+    return method === "GET" || method === "POST";
+  if (new RegExp(`^delivery/${uuid}/shipments/${uuid}/events$`).test(path))
+    return method === "POST";
+  if (new RegExp(`^payments/${uuid}$`).test(path))
+    return method === "GET" || method === "POST";
+  if (new RegExp(`^payments/${uuid}/${uuid}$`).test(path))
+    return method === "PATCH";
+  if (new RegExp(`^payments/${uuid}/settlements$`).test(path))
+    return method === "POST";
+  if (new RegExp(`^analytics/${uuid}$`).test(path)) return method === "GET";
+  if (new RegExp(`^team/${uuid}$`).test(path)) return method === "GET";
+  if (new RegExp(`^team/${uuid}/invitations$`).test(path)) return method === "POST";
+  if (new RegExp(`^team/${uuid}/${uuid}$`).test(path)) return method === "PATCH";
+  if (new RegExp(`^marketing/${uuid}$`).test(path)) return method === "GET";
+  if (new RegExp(`^marketing/${uuid}/(coupons|segments|campaigns|comment-rules)$`).test(path)) return method === "POST";
+  if (new RegExp(`^marketing/${uuid}/comments/${uuid}/lead$`).test(path)) return method === "POST";
+  if (new RegExp(`^marketing/${uuid}/coupons/${uuid}$`).test(path)) return method === "PATCH";
+  if (new RegExp(`^ai-studio/${uuid}$`).test(path)) return method === "GET";
+  if (new RegExp(`^ai-studio/${uuid}/drafts$`).test(path)) return method === "POST";
+  if (new RegExp(`^ads/${uuid}$`).test(path)) return method === "GET" || method === "PATCH";
+  if (new RegExp(`^ads/${uuid}/test-event$`).test(path)) return method === "POST";
+  if (new RegExp(`^billing/${uuid}$`).test(path)) return method === "GET";
+  if (new RegExp(`^billing/${uuid}/(checkout|portal)$`).test(path)) return method === "POST";
+  if (new RegExp(`^security/${uuid}/audit$`).test(path)) return method === "GET";
+  if (new RegExp(`^commands/${uuid}$`).test(path)) return method === "GET" || method === "POST";
   if (new RegExp(`^reviews/${uuid}$`).test(path)) return method === "GET";
   if (new RegExp(`^reviews/${uuid}/${uuid}/reply$`).test(path))
     return method === "PATCH";
@@ -19,11 +55,12 @@ function permitted(path: string, method: string) {
       method === "POST" || (method === "GET" && path.endsWith("/messages"))
     );
   if (
-    /^auth\/(register|login|logout|me|forgot-password|forgot-password\/request|verify-otp|reset-password)$/.test(
+    /^auth\/(register|login|logout|me|sessions|forgot-password|forgot-password\/request|verify-otp|reset-password)$/.test(
       path,
     )
   )
-    return path === "auth/me" ? method === "GET" : method === "POST";
+    return path === "auth/me" || path === "auth/sessions" ? method === "GET" : method === "POST";
+  if (/^auth\/sessions\/[a-f0-9]{64}$/.test(path)) return method === "DELETE";
   if (
     new RegExp(`^customers/${uuid}(?:/${uuid}(?:/(history|notes))?)?$`).test(
       path,
@@ -263,3 +300,4 @@ async function forward(
 export const GET = forward;
 export const POST = forward;
 export const PATCH = forward;
+export const DELETE = forward;

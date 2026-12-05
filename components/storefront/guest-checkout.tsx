@@ -47,6 +47,9 @@ export function GuestCheckout({
     }),
     [step, setStep] = useState<"details" | "review">("details"),
     [error, setError] = useState(""),
+    [couponCode, setCouponCode] = useState(""),
+    [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null),
+    [couponBusy, setCouponBusy] = useState(false),
     [saving, setSaving] = useState(false),
     [receipt, setReceipt] = useState<Receipt | null>(null),
     [credentials, setCredentials] = useState<{
@@ -57,8 +60,22 @@ export function GuestCheckout({
       items.reduce((n, i) => n + Math.round(i.price * 100) * i.quantity, 0) /
       100,
     total =
-      Math.round((subtotal + store.shop.policyDefaults.deliveryCharge) * 100) /
+      Math.round((subtotal - (coupon?.discount ?? 0) + store.shop.policyDefaults.deliveryCharge) * 100) /
       100;
+  async function applyCoupon() {
+    const code = couponCode.trim();
+    if (!code || couponBusy) return;
+    setCouponBusy(true); setError("");
+    try {
+      const result = await apiRequest<{ coupon: { code: string; discount: number } }>(
+        `storefront/${store.shop.subdomain}/coupons/${encodeURIComponent(code)}?subtotal=${encodeURIComponent(String(subtotal))}`,
+      );
+      setCoupon(result.coupon);
+    } catch (e) {
+      setCoupon(null);
+      setError(e instanceof Error ? e.message : "That coupon could not be applied.");
+    } finally { setCouponBusy(false); }
+  }
   async function place() {
     setSaving(true);
     setError("");
@@ -83,9 +100,19 @@ export function GuestCheckout({
               quantity: i.quantity,
             })),
             expectedTotal: total,
+            ...(coupon ? { couponCode: coupon.code } : {}),
           },
         },
       );
+      const pixel = store.shop.tracking?.metaPixelId;
+      const win = window as Window & { fbq?: (...args: unknown[]) => void };
+      if (pixel)
+        win.fbq?.(
+          "track",
+          "InitiateCheckout",
+          { value: result.order.total, currency: result.order.currency, content_type: "product", content_ids: items.map((item) => item.productId) },
+          { eventID: `checkout:${keys.requestId}` },
+        );
       setReceipt(result.order);
       try {
         sessionStorage.setItem(
@@ -229,6 +256,16 @@ export function GuestCheckout({
                     setBuyer({ ...buyer, address: e.target.value })
                   }
                 />
+                <Input
+                  label="Coupon code"
+                  maxLength={32}
+                  value={couponCode}
+                  onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCoupon(null); }}
+                  hint={coupon ? `${coupon.code} applied` : "Optional"}
+                />
+                <Button type="button" variant="secondary" loading={couponBusy} onClick={() => void applyCoupon()}>
+                  Apply coupon
+                </Button>
                 <Button
                   type="submit"
                   disabled={!store.shop.policyDefaults.codAllowed}
@@ -309,6 +346,12 @@ export function GuestCheckout({
                 )}
               </strong>
             </div>
+            {coupon && (
+              <div>
+                <span>Coupon ({coupon.code})</span>
+                <strong>−{formatMoney(coupon.discount, store.shop.currency)}</strong>
+              </div>
+            )}
             <div className="guest-total">
               <span>Total</span>
               <strong>{formatMoney(total, store.shop.currency)}</strong>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { clearShopSelection } from "./session-provider";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -35,6 +35,7 @@ export default function AuthExperience({
   service?: AuthService;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const register = mode === "register";
   const reduced = useReducedMotion();
   const [scope, animate] = useAnimate();
@@ -105,7 +106,7 @@ export default function AuthExperience({
     setBusy(true);
     try {
       const response = await (register
-        ? service.register({ name, email, password })
+        ? service.register({ name, email, password, ...(searchParams.get("invite") ? { inviteToken: searchParams.get("invite")! } : {}) })
         : service.login({ email, password }));
       setResult(response);
       if (response.ok) {

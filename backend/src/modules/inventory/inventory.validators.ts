@@ -40,7 +40,7 @@ export const productSchema = z
     price: money,
     comparePrice: money.nullable().default(null),
     cost: money.nullable().default(null),
-    images: z.array(image).max(3).default([]),
+    images: z.array(image).max(5).default([]),
     status: z.enum(["draft", "active", "archived"]).default("active"),
     variants: z.array(variantSchema).min(1).max(50),
     aiFacts: z

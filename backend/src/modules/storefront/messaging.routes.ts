@@ -7,6 +7,8 @@ import { collections } from "../../shared/models.js";
 import { config } from "../../shared/config.js";
 import {
   AiReplyError,
+  aiReplyService,
+  matchImageToProduct,
   type ConversationDocument,
   type MessageDocument,
 } from "../ai-replies/ai-replies.service.js";
@@ -18,6 +20,7 @@ type BuyerSession = {
   conversationId: string;
   expiresAt: Date;
 };
+const maxCustomerImageBytes = 5 * 1024 * 1024;
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const cookieName = (subdomain: string) => `easy_shop_buyer_${subdomain}`;
 function tokenFor(request: FastifyRequest, subdomain: string) {
@@ -65,10 +68,20 @@ const paramsSchema = z.object({
 const messageSchema = z
   .object({
     name: z.string().trim().min(2).max(100),
-    text: z.string().trim().min(1).max(4000),
+    text: z.string().trim().max(4000).default(""),
+    // The image is analysed in memory and never saved with the customer
+    // message. Product vectors, not customer photos, are persisted.
+    imageDataUrl: z
+      .string()
+      .max(7_000_000)
+      .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i)
+      .optional(),
     requestId: z.string().uuid(),
   })
-  .strict();
+  .strict()
+  .refine((value) => Boolean(value.text || value.imageDataUrl), {
+    message: "Enter a message or choose a PNG, JPEG or WebP image.",
+  });
 const messageView = (message: MessageDocument) => ({
   id: message._id,
   sender: message.sender,
@@ -156,18 +169,40 @@ export async function registerStorefrontMessaging(app: FastifyInstance) {
   });
   app.post(
     "/:subdomain/chat/messages",
-    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const { subdomain } = paramsSchema.parse(request.params);
       const input = messageSchema.parse(request.body);
       const shop = await shopFor(subdomain);
       const buyer = await buyerFor(request, subdomain, shop._id);
       const db = await connectDb();
+      let imageMatch: Awaited<ReturnType<typeof matchImageToProduct>> = null;
+      if (input.imageDataUrl) {
+        try {
+          const image = Buffer.from(
+            input.imageDataUrl.slice(input.imageDataUrl.indexOf(",") + 1),
+            "base64",
+          );
+          if (!image.length || image.length > maxCustomerImageBytes)
+            throw new Error("Image exceeds the supported size.");
+          imageMatch = await matchImageToProduct(
+            shop._id,
+            image,
+          );
+        } catch {
+          throw new AiReplyError(
+            400,
+            "INVALID_IMAGE",
+            "Use a valid PNG, JPEG or WebP image under 5 MB.",
+          );
+        }
+      }
       const fingerprint = hash(
         JSON.stringify({
           conversationId: buyer.conversationId,
           name: input.name,
           text: input.text,
+          imageDataUrl: input.imageDataUrl ?? "",
         }),
       );
       const replay = async () => {
@@ -187,6 +222,7 @@ export async function registerStorefrontMessaging(app: FastifyInstance) {
         return previous;
       };
       let message = await replay();
+      let created = false;
       if (!message) {
         try {
           message = await transaction(async (database, session) => {
@@ -252,8 +288,9 @@ export async function registerStorefrontMessaging(app: FastifyInstance) {
               conversationId: buyer.conversationId,
               customerId: buyer.customerId,
               sender: "customer",
-              text: input.text,
+              text: input.text || "[Product image]",
               source: "incoming",
+              ...(imageMatch ? { matchedProductId: imageMatch.productId } : {}),
               createdAt: now,
               requestId: input.requestId,
               fingerprint,
@@ -317,6 +354,7 @@ export async function registerStorefrontMessaging(app: FastifyInstance) {
               );
             return message;
           });
+          created = true;
         } catch (error) {
           if (!(error instanceof MongoServerError && error.code === 11000))
             throw error;
@@ -324,7 +362,71 @@ export async function registerStorefrontMessaging(app: FastifyInstance) {
           if (!message) throw error;
         }
       }
-      return reply.code(201).send({ message: messageView(message) });
+      // Image matching itself is local and never uses AI credits. When the
+      // shop has opted into low-risk storefront automation, OpenAI receives
+      // only the matched product, live inventory and chat history to continue
+      // the buyer's conversation. Otherwise an image match still gets a safe,
+      // deterministic current-price reply.
+      if (created) {
+        let replyText = "";
+        let replySource: MessageDocument["source"] = "image_match";
+        if (shop.aiMode === "auto_low_risk") {
+          const aiReply = await aiReplyService.generateStorefrontReply({
+            shopId: shop._id,
+            customerId: buyer.customerId,
+            conversationId: buyer.conversationId,
+            messageText: input.text,
+            ...(imageMatch ? { matchedProductId: imageMatch.productId } : {}),
+          });
+          if (aiReply.confidence === "high" && !aiReply.needsHumanAttention) {
+            replyText = aiReply.replyText;
+            replySource = "storefront_ai";
+          }
+        }
+        if (!replyText && imageMatch) {
+          const inStock = imageMatch.available > 0;
+          replyText = `I found the closest catalog match: ${imageMatch.name}. Current price: ${imageMatch.currency} ${imageMatch.price.toFixed(2)}. ${inStock ? `${imageMatch.available} available.` : "It is currently out of stock."}`;
+        }
+        if (!replyText) return reply.code(201).send({
+          message: messageView(message),
+          imageMatch: imageMatch
+            ? { ...imageMatch, confidence: Math.round(imageMatch.score * 100) }
+            : null,
+        });
+        const replyRequestId = `${replySource === "storefront_ai" ? "storefront-ai" : "image-match"}:${input.requestId}`;
+        await transaction(async (database, session) => {
+          const existing = await database
+            .collection<MessageDocument>("messages")
+            .findOne({ shopId: shop._id, requestId: replyRequestId }, { session });
+          if (existing) return;
+          const now = new Date().toISOString();
+          const generated: MessageDocument = {
+            _id: randomUUID(),
+            shopId: shop._id,
+            conversationId: buyer.conversationId,
+            customerId: buyer.customerId,
+            sender: "staff",
+            text: replyText,
+            source: replySource,
+            ...(imageMatch ? { matchedProductId: imageMatch.productId } : {}),
+            createdAt: now,
+            requestId: replyRequestId,
+            fingerprint: hash(`${replyRequestId}:${imageMatch?.productId ?? "none"}:${replyText}`),
+          };
+          await database.collection<MessageDocument>("messages").insertOne(generated, { session });
+          await database.collection<ConversationDocument>("conversations").updateOne(
+            { _id: buyer.conversationId, shopId: shop._id },
+            { $set: { lastMessage: { sender: "staff", text: replyText, createdAt: now }, lastActivityAt: now, updatedAt: now } },
+            { session },
+          );
+        });
+      }
+      return reply.code(201).send({
+        message: messageView(message),
+        imageMatch: imageMatch
+          ? { ...imageMatch, confidence: Math.round(imageMatch.score * 100) }
+          : null,
+      });
     },
   );
 }

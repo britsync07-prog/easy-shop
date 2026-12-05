@@ -5,15 +5,20 @@ const repl = await MongoMemoryReplSet.create({
   binary: { version: "8.2.6" },
 });
 try {
-  const exit = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["test/onboarding.integration.mjs"], {
-      stdio: "inherit",
-      env: { ...process.env, MONGODB_URI: repl.getUri() },
+  for (const test of ["test/onboarding.integration.mjs", "test/operations.integration.mjs"]) {
+    const exit = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [test], {
+        stdio: "inherit",
+        env: { ...process.env, MONGODB_URI: repl.getUri() },
+      });
+      child.on("error", reject);
+      child.on("exit", resolve);
     });
-    child.on("error", reject);
-    child.on("exit", resolve);
-  });
-  process.exitCode = exit ?? 1;
+    if (exit !== 0) {
+      process.exitCode = exit ?? 1;
+      break;
+    }
+  }
 } finally {
   await repl.stop();
 }

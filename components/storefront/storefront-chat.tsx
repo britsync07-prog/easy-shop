@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MessageCircle, RefreshCw, Send } from "lucide-react";
+import { ImagePlus, MessageCircle, RefreshCw, Send, X } from "lucide-react";
 import { Drawer } from "@/components/ui/overlays";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api/client";
@@ -29,6 +29,8 @@ export function StorefrontChat({
     return "";
   });
   const [text, setText] = useState("");
+  const [imageDataUrl, setImageDataUrl] = useState("");
+  const [imageName, setImageName] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -37,6 +39,7 @@ export function StorefrontChat({
     requestId: string;
     name: string;
     text: string;
+    imageDataUrl?: string;
   } | null>(null);
   const base = `storefront/${encodeURIComponent(subdomain)}/chat`;
 
@@ -110,8 +113,8 @@ export function StorefrontChat({
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || !ready || !text.trim() || name.trim().length < 2) return;
-    const submission = { name: name.trim(), text: text.trim() };
+    if (busy || !ready || (!text.trim() && !imageDataUrl) || name.trim().length < 2) return;
+    const submission = { name: name.trim(), text: text.trim(), ...(imageDataUrl ? { imageDataUrl } : {}) };
 
     // Remember name for future messages
     if (typeof window !== "undefined") {
@@ -121,7 +124,8 @@ export function StorefrontChat({
     if (
       !pending.current ||
       pending.current.name !== submission.name ||
-      pending.current.text !== submission.text
+      pending.current.text !== submission.text ||
+      pending.current.imageDataUrl !== submission.imageDataUrl
     ) {
       pending.current = { ...submission, requestId: crypto.randomUUID() };
     }
@@ -141,6 +145,8 @@ export function StorefrontChat({
       );
       pending.current = null;
       setText("");
+      setImageDataUrl("");
+      setImageName("");
 
       // Trigger instant refresh to ensure server synchronization
       void refresh().catch(() => {});
@@ -153,6 +159,23 @@ export function StorefrontChat({
     } finally {
       setBusy(false);
     }
+  }
+
+  function selectImage(file?: File) {
+    if (!file) return;
+    if (!/image\/(png|jpeg|webp)/.test(file.type) || file.size > 5 * 1024 * 1024) {
+      setError("Choose a PNG, JPEG or WebP image under 5 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImageDataUrl(reader.result);
+        setImageName(file.name);
+        setError("");
+      }
+    };
+    reader.readAsDataURL(file);
   }
 
   async function manualSync() {
@@ -276,20 +299,38 @@ export function StorefrontChat({
               <label htmlFor="buyer-message">Message</label>
               <textarea
                 id="buyer-message"
-                placeholder="Type your question for the shop..."
+                placeholder="Type a question, or send a product image..."
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 rows={3}
                 maxLength={4000}
-                required
                 disabled={busy}
               />
+              <div className="store-chat-image-controls">
+                <label className="store-chat-image-picker">
+                  <ImagePlus size={15} /> Add product image
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(event) => selectImage(event.target.files?.[0])}
+                    disabled={busy}
+                  />
+                </label>
+                {imageName && (
+                  <span className="store-chat-image-ready">
+                    {imageName}
+                    <button type="button" aria-label="Remove selected image" onClick={() => { setImageDataUrl(""); setImageName(""); }} disabled={busy}>
+                      <X size={14} />
+                    </button>
+                  </span>
+                )}
+              </div>
             </div>
 
             <Button
               type="submit"
               loading={busy}
-              disabled={!ready || !text.trim() || name.trim().length < 2}
+              disabled={!ready || (!text.trim() && !imageDataUrl) || name.trim().length < 2}
               className="store-chat-send-btn"
             >
               <Send size={15} /> Send message

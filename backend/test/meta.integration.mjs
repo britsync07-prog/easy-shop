@@ -44,7 +44,7 @@ try {
       {
         id: "123456789",
         time: Date.now(),
-        messaging: [{ sender: { id: "cust_1" }, message: { text: "Hello from Meta" } }],
+        changes: [{ field: "feed", value: { verb: "add" } }],
       },
     ],
   });
@@ -75,16 +75,12 @@ try {
   });
   assert.equal(badPostRes.statusCode, 403, "Webhook with invalid signature should return 403");
 
-  // 5. Meta OAuth Callback (GET /api/meta/pages/callback)
+  // 5. OAuth callbacks reject unknown state rather than accepting attacker-controlled codes.
   const oauthRes = await app.inject({
     method: "GET",
     url: "/api/meta/pages/callback?code=test_auth_code_999&state=shop_uuid_123",
   });
-  assert.equal(oauthRes.statusCode, 200, "OAuth callback with code should return 200");
-  const oauthData = JSON.parse(oauthRes.body);
-  assert.equal(oauthData.status, "ok");
-  assert.equal(oauthData.codeReceived, true);
-  assert.equal(oauthData.state, "shop_uuid_123");
+  assert.equal(oauthRes.statusCode, 400, "OAuth callback without a stored state should fail");
 
   // 6. Meta OAuth Callback with error
   const oauthErrRes = await app.inject({
@@ -93,12 +89,15 @@ try {
   });
   assert.equal(oauthErrRes.statusCode, 400, "OAuth callback with error should return 400");
 
+  const signedPayload = Buffer.from(JSON.stringify({ user_id: "123" })).toString("base64url");
+  const signedRequest = `${crypto.createHmac("sha256", "test_secret_abc").update(signedPayload).digest("base64url")}.${signedPayload}`;
+
   // 7. Meta Deauthorization Callback (POST /api/meta/deauthorize)
   const deauthRes = await app.inject({
     method: "POST",
     url: "/api/meta/deauthorize",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({}),
+    body: JSON.stringify({ signed_request: signedRequest }),
   });
   assert.equal(deauthRes.statusCode, 200);
   assert.equal(JSON.parse(deauthRes.body).status, "ok");
@@ -108,22 +107,12 @@ try {
     method: "POST",
     url: "/api/meta/data-deletion",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({}),
+    body: JSON.stringify({ signed_request: signedRequest }),
   });
-  assert.equal(deletionRes.statusCode, 200);
-  const deletionData = JSON.parse(deletionRes.body);
-  assert.ok(deletionData.url, "Must return status URL");
-  assert.ok(deletionData.confirmation_code, "Must return confirmation code");
-
-  // 9. Meta Data Deletion Status (GET /api/meta/data-deletion/status)
-  const statusRes = await app.inject({
-    method: "GET",
-    url: "/api/meta/data-deletion/status?id=" + deletionData.confirmation_code,
-  });
-  assert.equal(statusRes.statusCode, 200);
-  const statusData = JSON.parse(statusRes.body);
-  assert.equal(statusData.status, "completed");
-  assert.equal(statusData.confirmation_code, deletionData.confirmation_code);
+  // This test deliberately has no database. A deletion callback must fail closed
+  // so Meta retries instead of reporting data removed when it was not persisted.
+  assert.equal(deletionRes.statusCode, 503);
+  assert.equal(JSON.parse(deletionRes.body).code, "DATABASE_UNAVAILABLE");
 
   console.log("PASS: Meta Webhook, OAuth callback, deauthorization and data deletion endpoints verified.");
 } finally {

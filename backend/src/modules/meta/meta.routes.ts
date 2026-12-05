@@ -1,5 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { metaService } from "./meta.service.js";
+import { config } from "../../shared/config.js";
+import { z } from "zod";
 
 export async function registerMetaRoutes(app: FastifyInstance) {
   // Capture raw buffer for HMAC verification on webhooks
@@ -35,6 +37,25 @@ export async function registerMetaRoutes(app: FastifyInstance) {
       }
     },
   );
+
+  app.get("/:shopId/connect", async (request) => {
+    const { shopId } = request.params as { shopId: string };
+    if (!request.authUser)
+      return { code: "AUTH_REQUIRED", message: "Log in to connect Meta." };
+    return metaService.startOAuth(shopId, request.authUser.id);
+  });
+  app.get("/:shopId/connections", async (request) => {
+    const { shopId } = request.params as { shopId: string };
+    if (!request.authUser)
+      return { code: "AUTH_REQUIRED", message: "Log in to view Meta connections." };
+    await metaService.assertConnectionAccess(shopId, request.authUser.id);
+    return metaService.listConnections(shopId);
+  });
+  app.delete("/:shopId/connections/:connectionId", async (request, reply) => {
+    const input = z.object({ shopId: z.string().uuid(), connectionId: z.string().uuid() }).safeParse(request.params);
+    if (!input.success || !request.authUser) return reply.code(400).send({ code: "VALIDATION_ERROR", message: "Invalid Meta connection." });
+    return metaService.disconnect(input.data.shopId, input.data.connectionId, request.authUser.id);
+  });
 
   // 1. Meta Webhook Verification Handshake (GET)
   app.get("/webhook", async (request, reply) => {
@@ -101,7 +122,9 @@ export async function registerMetaRoutes(app: FastifyInstance) {
     }
 
     const result = await metaService.handleOAuthCallback(code, state);
-    return reply.code(200).send(result);
+    return reply.redirect(
+      `${config.appOrigin}/settings?meta=connected&pages=${result.pages}`,
+    );
   });
 
   // 4. Meta Deauthorization Callback (POST)
@@ -130,7 +153,7 @@ export async function registerMetaRoutes(app: FastifyInstance) {
   app.get("/data-deletion/status", async (request, reply) => {
     const query = request.query as Record<string, string | undefined>;
     const id = query.id ?? "default";
-    const result = metaService.getDataDeletionStatus(id);
+    const result = await metaService.getDataDeletionStatus(id);
     return reply.code(200).send(result);
   });
 }

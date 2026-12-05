@@ -183,6 +183,7 @@ export type PublicStore = {
     | "selectedTemplateId"
   > & {
     ownerPreview?: boolean;
+    tracking?: { metaPixelId: string };
     logoUrl?: string | null;
     content?: StorefrontContent;
   };

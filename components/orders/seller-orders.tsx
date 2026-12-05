@@ -7,6 +7,11 @@ import {
 } from "@/adapters/commerce";
 import { apiRequest } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
+import {
+  deliveryService,
+  type CourierAccount,
+  type Shipment,
+} from "@/services/delivery";
 import Link from "next/link";
 import "@/styles/seller-commerce.css";
 type Order = {
@@ -18,6 +23,7 @@ type Order = {
   currency: string;
   version: number;
   timeline: { status: string; at: string }[];
+  risk?: { score: number; level: "low" | "review" | "high"; reasons: string[] };
 };
 const labels: Record<string, string> = {
   new: "Awaiting confirmation",
@@ -25,14 +31,16 @@ const labels: Record<string, string> = {
   packed: "Packed",
   shipped: "Shipped",
   delivered: "Delivered",
+  returned: "Returned",
   cancelled: "Cancelled",
 };
 const next: Record<string, string[]> = {
   new: ["confirmed", "cancelled"],
   confirmed: ["packed", "cancelled"],
-  packed: ["shipped", "cancelled"],
-  shipped: ["delivered"],
+  packed: ["cancelled"],
+  shipped: [],
   delivered: [],
+  returned: [],
   cancelled: [],
 };
 export default function SellerOrders() {
@@ -45,18 +53,31 @@ export default function SellerOrders() {
 }
 function OrderList({ shopId }: { shopId: string | null }) {
   const [orders, setOrders] = useState<Order[] | null>(null),
+    [couriers, setCouriers] = useState<CourierAccount[]>([]),
+    [shipments, setShipments] = useState<Shipment[]>([]),
     [error, setError] = useState(""),
     [reload, setReload] = useState(0),
     [busy, setBusy] = useState(""),
-    [filter, setFilter] = useState("all");
+    [filter, setFilter] = useState("all"),
+    [bookingOrder, setBookingOrder] = useState<Order | null>(null),
+    [bookingProvider, setBookingProvider] = useState(""),
+    [bookingFee, setBookingFee] = useState("0"),
+    [bookingTrackingId, setBookingTrackingId] = useState("");
   useEffect(() => {
     if (!shopId) return;
     const controller = new AbortController();
-    apiRequest<{ orders: Order[] }>(`orders/${shopId}`, {
-      signal: controller.signal,
-    })
-      .then((d) => {
-        setOrders(d.orders);
+    Promise.all([
+      apiRequest<{ orders: Order[] }>(`orders/${shopId}`, {
+        signal: controller.signal,
+      }),
+      deliveryService.accounts(shopId),
+      deliveryService.shipments(shopId),
+    ])
+      .then(([orderData, courierData, shipmentData]) => {
+        if (controller.signal.aborted) return;
+        setOrders(orderData.orders);
+        setCouriers(courierData.accounts);
+        setShipments(shipmentData.shipments);
         setError("");
       })
       .catch((e) => {
@@ -64,11 +85,47 @@ function OrderList({ shopId }: { shopId: string | null }) {
       });
     return () => controller.abort();
   }, [shopId, reload]);
+  function openBooking(order: Order) {
+    const courier = couriers[0];
+    if (!courier) return;
+    setBookingOrder(order);
+    setBookingProvider(courier.provider);
+    setBookingFee("0");
+    setBookingTrackingId("");
+    setError("");
+  }
+  async function bookCourier(event: React.FormEvent) {
+    event.preventDefault();
+    if (!shopId || !bookingOrder || busy) return;
+    const fee = Number(bookingFee);
+    if (!Number.isFinite(fee) || fee < 0) {
+      setError("Enter a valid courier fee.");
+      return;
+    }
+    setBusy(bookingOrder.id);
+    setError("");
+    try {
+      await deliveryService.book(shopId, {
+        orderId: bookingOrder.id,
+        provider: bookingProvider,
+        fee,
+        ...(bookingTrackingId.trim() ? { trackingId: bookingTrackingId.trim() } : {}),
+      });
+      setBookingOrder(null);
+      setReload((n) => n + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not book this courier.");
+    } finally {
+      setBusy("");
+    }
+  }
   async function update(o: Order, status: string) {
     if (
       !window.confirm(
         status === "cancelled"
           ? "Cancel this order? Reserved stock will be released."
+          : status === "returned"
+            ? "Mark this shipment returned? Reserved stock will be released."
           : status === "delivered"
             ? "Confirm this order was delivered? Stock will be recorded as sold and the buyer can leave verified reviews."
             : status === "confirmed"
@@ -131,8 +188,9 @@ function OrderList({ shopId }: { shopId: string | null }) {
           ) : (
             orders
               ?.filter((o) => filter === "all" || o.status === filter)
-              .map((o) => (
-                <article key={o.id} className="seller-order">
+              .map((o) => {
+                const shipment = shipments.find((item) => item.orderId === o.id);
+                return <article key={o.id} className="seller-order">
                   <div className="seller-order-heading">
                     <div>
                       <strong>{o.buyer.name}</strong>
@@ -141,6 +199,7 @@ function OrderList({ shopId }: { shopId: string | null }) {
                     <strong>{formatMoney(o.total, o.currency)}</strong>
                   </div>
                   <p className="seller-order-reference">{o.id}</p>
+                  {o.risk && o.risk.level !== "low" && <p role="status">Risk review: {o.risk.level} ({o.risk.score}/100) · {o.risk.reasons.join(" ")}</p>}
                   <div className="seller-order-columns">
                     <div>
                       <h2>Items</h2>
@@ -171,6 +230,45 @@ function OrderList({ shopId }: { shopId: string | null }) {
                       ))}
                     </ol>
                   </details>
+                  {shipment ? (
+                    <p role="status">
+                      Courier: {shipment.provider} · {shipment.status}
+                      {shipment.trackingId ? ` · Tracking ${shipment.trackingId}` : ""}
+                    </p>
+                  ) : o.status === "packed" ? (
+                    couriers.length ? (
+                      <Button
+                        disabled={Boolean(busy)}
+                        onClick={() => openBooking(o)}
+                      >
+                        Book courier
+                      </Button>
+                    ) : (
+                      <p>
+                        Connect a courier in <Link href="/delivery">Delivery</Link> before booking this order.
+                      </p>
+                    )
+                  ) : null}
+                  {bookingOrder?.id === o.id && (
+                    <form className="seller-commerce-filter" onSubmit={bookCourier}>
+                      <label>
+                        Courier
+                        <select value={bookingProvider} onChange={(event) => setBookingProvider(event.target.value)}>
+                          {couriers.map((courier) => <option key={courier.id} value={courier.provider}>{courier.provider} · {courier.serviceType}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        Courier fee
+                        <input inputMode="decimal" min="0" required value={bookingFee} onChange={(event) => setBookingFee(event.target.value)} />
+                      </label>
+                      <label>
+                        Tracking ID
+                        <input value={bookingTrackingId} onChange={(event) => setBookingTrackingId(event.target.value)} placeholder="Optional for API queue" />
+                      </label>
+                      <Button type="submit" loading={busy === o.id}>Create booking</Button>
+                      <Button type="button" variant="secondary" disabled={Boolean(busy)} onClick={() => setBookingOrder(null)}>Cancel</Button>
+                    </form>
+                  )}
                   <div className="seller-order-actions">
                     {next[o.status]?.map((s) => (
                       <Button
@@ -185,7 +283,7 @@ function OrderList({ shopId }: { shopId: string | null }) {
                     ))}
                   </div>
                 </article>
-              ))
+              })
           )}
           {orders?.length === 0 && (
             <div className="seller-commerce-empty">
@@ -198,9 +296,8 @@ function OrderList({ shopId }: { shopId: string | null }) {
             </div>
           )}
           <p className="seller-commerce-note">
-            Latest 100 orders. Status updates are manual; no courier or payment
-            processor is connected. Confirmation reserves stock; delivery
-            records the sale.
+            Latest 100 orders. Confirming reserves stock; delivery records the
+            sale and queues a delivered-order conversion when ads tracking is enabled.
           </p>
         </>
       )}

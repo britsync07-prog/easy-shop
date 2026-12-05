@@ -9,18 +9,22 @@
     "start": "node dist/server.js",
     "check": "npm run check:api-docs && npm run build && npm test",
     "check:api-docs": "node scripts/check-api-docs.mjs",
+    "preflight:production": "npm run build && node scripts/production-preflight.mjs",
     "test": "npm run build && node test/database-failure.mjs && node test/meta.integration.mjs && node test/local-mongo.mjs",
     "db:indexes": "npm run build && node scripts/ensure-indexes.mjs",
+    "images:reindex": "npm run build && node scripts/rebuild-product-image-vectors.mjs",
     "test:meta": "npm run build && node test/meta.integration.mjs",
     "test:atlas": "npm run build && node test/onboarding.integration.mjs",
     "test:inventory": "npm run build && node test/inventory.integration.mjs",
     "test:customers": "npm run build && node test/customers.integration.mjs",
     "test:inbox": "npm run build && node test/ai-replies.integration.mjs",
     "test:ai-provider": "npm run build && node test/openai-provider.test.mjs",
+    "test:image-vectors": "npm run build && node test/image-vectors.test.mjs",
     "test:auth": "npm run build && node test/auth.integration.mjs",
     "test:storefront-chat": "npm run build && node test/storefront-messaging.integration.mjs",
     "test:storefront-editor": "npm run build && node test/storefront-editor.integration.mjs",
-    "test:guest-commerce": "npm run build && node test/storefront-reviews.integration.mjs"
+    "test:guest-commerce": "npm run build && node test/storefront-reviews.integration.mjs",
+    "test:operations": "npm run build && node test/operations.integration.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.0",
@@ -31,6 +35,7 @@
     "fastify": "^5.0.0",
     "mongodb": "^7.7.0",
     "pino": "^9.0.0",
+    "sharp": "^0.35.5",
     "zod": "^3.23.0"
   },
   "devDependencies": {

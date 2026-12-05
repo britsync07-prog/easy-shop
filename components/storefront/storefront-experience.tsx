@@ -190,6 +190,32 @@ export default function StorefrontExperience({
     return () => controller.abort();
   }, [subdomain, slug, expectedId, version, isPreview]);
 
+  useEffect(() => {
+    const pixelId = store?.shop.tracking?.metaPixelId;
+    if (!pixelId || store.shop.ownerPreview) return;
+    const win = window as Window & { fbq?: (...args: unknown[]) => void };
+    const fire = () => {
+      win.fbq?.("init", pixelId);
+      win.fbq?.("track", "PageView");
+    };
+    const existing = document.querySelector<HTMLScriptElement>(
+      "script[data-easy-shop-meta-pixel]",
+    );
+    if (existing) {
+      fire();
+      return;
+    }
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = "https://connect.facebook.net/en_US/fbevents.js";
+    script.dataset.easyShopMetaPixel = pixelId;
+    script.onload = fire;
+    document.head.appendChild(script);
+    return () => {
+      script.onload = null;
+    };
+  }, [store]);
+
   const content = { ...emptyStorefrontContent, ...store?.shop.content };
   const previewTheme =
     store?.shop.ownerPreview && typeof window !== "undefined"

@@ -280,6 +280,41 @@
   border-color: #0f172a;
 }
 
+.store-chat-image-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.store-chat-image-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #0f172a !important;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.store-chat-image-picker input { display: none; }
+
+.store-chat-image-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #166534;
+}
+
+.store-chat-image-ready button {
+  display: inline-flex;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 1px;
+}
+
 .store-chat-send-btn {
   background: #0f172a !important;
   color: #ffffff !important;

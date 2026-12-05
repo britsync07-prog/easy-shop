@@ -36,6 +36,7 @@ export interface AiContextInput {
   }>;
   relevantProducts: AiContextProduct[];
   channel: string;
+  replyMode?: "draft" | "storefront_auto";
 }
 
 export interface AiReplyOutput {

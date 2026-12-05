@@ -4,7 +4,10 @@ import { randomUUID, createHash } from "node:crypto";
 import type { Db, ClientSession, Filter } from "mongodb";
 import { connectDb, transaction } from "../../shared/db.js";
 import { publicDocument } from "../../shared/models.js";
+import { amount } from "../../shared/models.js";
 import { config } from "../../shared/config.js";
+import { imageVectorsFromQueryBuffer, visualSimilarity } from "../../shared/image-vectors.js";
+import { metaService } from "../meta/meta.service.js";
 import {
   GroundedRuleAiProvider,
   OpenAiReplyProvider,
@@ -73,11 +76,73 @@ export interface MessageDocument {
   customerId: string;
   sender: "customer" | "staff";
   text: string;
-  source: "incoming" | "staff_manual" | "staff_approved_ai";
+  source: "incoming" | "staff_manual" | "staff_approved_ai" | "image_match" | "storefront_ai";
+  matchedProductId?: string;
   draftId?: string;
   createdAt: string;
   requestId: string;
   fingerprint: string;
+}
+
+export type ImageProductMatch = {
+  productId: string;
+  name: string;
+  price: number;
+  currency: string;
+  imageUrl: string | null;
+  available: number;
+  score: number;
+};
+
+// This is deliberately local vector matching, not OpenAI vision.  It should
+// identify the same or a near-duplicate catalog image, and must not pretend a
+// weak result is a product identification.
+export async function matchImageToProduct(
+  shopId: string,
+  image: Buffer,
+): Promise<ImageProductMatch | null> {
+  const queries = await imageVectorsFromQueryBuffer(image);
+  const db = await connectDb();
+  const products = await db
+    .collection<{
+      _id: string;
+      name: string;
+      price: import("mongodb").Decimal128;
+      currency: string;
+      images?: string[];
+      imageUrl?: string;
+      imageVectors?: number[][];
+    }>("products")
+    .find({ shopId, status: "active", "imageVectors.0": { $exists: true } })
+    .limit(2_000)
+    .toArray();
+  let best: { product: (typeof products)[number]; score: number } | null = null;
+  let runnerUp = 0;
+  for (const product of products) {
+    const score = Math.max(
+      0,
+      ...queries.flatMap((query) =>
+        (product.imageVectors ?? []).map((vector) => visualSimilarity(query, vector)),
+      ),
+    );
+    if (!best || score > best.score) {
+      runnerUp = best?.score ?? 0;
+      best = { product, score };
+    } else if (score > runnerUp) runnerUp = score;
+  }
+  // The crop scan has a lower threshold than a whole-image match, but requires
+  // a useful lead over the next closest product to avoid a wrong price quote.
+  if (!best || best.score < 0.69 || best.score - runnerUp < 0.03) return null;
+  const inventory = await inventoryService.get(shopId, best.product._id);
+  return {
+    productId: best.product._id,
+    name: best.product.name,
+    price: amount(best.product.price),
+    currency: best.product.currency,
+    imageUrl: best.product.images?.[0] ?? best.product.imageUrl ?? null,
+    available: inventory.available,
+    score: Number(best.score.toFixed(3)),
+  };
 }
 
 export interface AiDraftDocument {
@@ -355,6 +420,30 @@ async function retrieveRelevantProducts(
   );
 }
 
+async function productContextById(shopId: string, productId: string): Promise<AiContextProduct | null> {
+  try {
+    const product = await inventoryService.get(shopId, productId);
+    return {
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      currency: product.currency,
+      inStock: product.available > 0,
+      availableQuantity: product.available,
+      variants: product.variants.map((variant) => ({
+        id: variant.id,
+        name: variant.title,
+        sku: variant.sku,
+        price: variant.price,
+        availableQuantity: variant.available,
+        inStock: variant.available > 0,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function verifyDraftContext(
   db: Db,
   shopId: string,
@@ -408,6 +497,53 @@ export const aiReplyService = {
 
   setProvider(newProvider: AiReplyProvider) {
     this.provider = newProvider;
+  },
+
+  async generateStorefrontReply(input: {
+    shopId: string;
+    customerId: string;
+    conversationId: string;
+    messageText: string;
+    matchedProductId?: string;
+  }) {
+    const db = await connectDb();
+    const customer = await checkCustomer(db, input.shopId, input.customerId);
+    const history = await messages(db)
+      .find({ shopId: input.shopId, conversationId: input.conversationId })
+      .sort({ createdAt: 1, _id: 1 })
+      .limit(20)
+      .toArray();
+    const rememberedProductId = input.matchedProductId ?? [...history]
+      .reverse()
+      .find((message) => message.matchedProductId)?.matchedProductId;
+    const rememberedProduct = rememberedProductId
+      ? await productContextById(input.shopId, rememberedProductId)
+      : null;
+    const relevantProducts = rememberedProduct
+      ? [rememberedProduct]
+      : await retrieveRelevantProducts(db, input.shopId, input.messageText);
+
+    return this.provider.generateReply({
+      shopId: input.shopId,
+      customer: {
+        id: customer._id,
+        name: customer.name,
+        phone: customer.phone,
+        email: customer.email,
+        language: customer.language,
+        tags: customer.tags,
+        staffNotes: [],
+      },
+      latestCustomerMessage: input.messageText || "The customer shared a product image.",
+      conversationHistory: history.map((message) => ({
+        sender: message.sender,
+        text: message.text,
+        createdAt: message.createdAt,
+      })),
+      relevantProducts,
+      channel: "storefront",
+      replyMode: "storefront_auto",
+    });
   },
 
   async listConversations(
@@ -1189,17 +1325,27 @@ export const aiReplyService = {
           `Only approved drafts can be sent. Current status is "${draft.status}".`,
         );
 
-      if (
-        conv.channel !== "storefront" ||
-        !conv.channelThreadId?.startsWith("buyer:")
-      )
+      if (conv.channel === "storefront" && !conv.channelThreadId?.startsWith("buyer:"))
         throw new AiReplyError(
           409,
           "CHANNEL_UNAVAILABLE",
           "This customer channel is not connected. Nothing was sent.",
         );
+      if (conv.channel !== "storefront" && !conv.channelThreadId)
+        throw new AiReplyError(409, "CHANNEL_UNAVAILABLE", "This customer channel is not connected. Nothing was sent.");
       await verifyDraftContext(db, shopId, conversationId, draft, session);
       const replyText = draft.editedText ?? draft.originalText;
+      if (conv.channel === "messenger" || conv.channel === "instagram") {
+        try {
+          await metaService.sendMessage({ shopId, channel: conv.channel, channelThreadId: conv.channelThreadId!, text: replyText });
+        } catch {
+          throw new AiReplyError(
+            502,
+            "CHANNEL_UNAVAILABLE",
+            "Meta could not deliver this reply. The approved draft remains available to retry.",
+          );
+        }
+      }
       const now = new Date().toISOString();
       const messageId = randomUUID();
 

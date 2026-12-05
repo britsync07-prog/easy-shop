@@ -102,7 +102,7 @@ export function humanizeProductError(
       message:
         typeof idx !== "undefined"
           ? `Image #${Number(idx) + 1} must be a valid uploaded file or HTTP/HTTPS address.`
-          : "Main product image is required (upload file or paste URL, up to 3 images).",
+          : "Main product image is required (upload file or paste URL, up to 5 images).",
     };
   }
 
@@ -403,7 +403,7 @@ export function validateProductDraft(
     );
   }
 
-  // 1. Media: 1 image is mandatory, 2-3 images total allowed
+  // 1. Media: 1 image is mandatory, up to 5 angles total allowed.
   const rawLines: string[] = Array.isArray(mediaUrls)
     ? mediaUrls.map((l) => (typeof l === "string" ? l.trim() : ""))
     : mediaUrls.split("\n").map((l) => l.trim());
@@ -416,12 +416,12 @@ export function validateProductDraft(
       "field-product-image-0",
       "Main product image is required. Upload an image file or paste an image URL.",
     );
-  } else if (validImages.length > 3) {
+  } else if (validImages.length > 5) {
     addError(
       1,
       "images",
       "field-product-image-0",
-      "You can add up to 3 product images (1 required, 2 optional).",
+      "You can add up to 5 product images (1 required, 4 optional).",
     );
   } else {
     for (let i = 0; i < validImages.length; i++) {

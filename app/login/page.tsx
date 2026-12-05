@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import AuthExperience from "@/components/auth/auth-experience";
 import "@/styles/launch.css";
 import "@/styles/auth.css";
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 export default function LoginPage() {
-  return <AuthExperience mode="login" />;
+  return (
+    <Suspense>
+      <AuthExperience mode="login" />
+    </Suspense>
+  );
 }

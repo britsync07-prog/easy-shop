@@ -25,6 +25,18 @@ import { registerInventoryRoutes } from "./modules/inventory/inventory.routes.js
 import { registerCustomerRoutes } from "./modules/customers/customers.routes.js";
 import { registerAiReplyRoutes } from "./modules/ai-replies/ai-replies.routes.js";
 import { registerMetaRoutes } from "./modules/meta/meta.routes.js";
+import { installMetaCommentDispatcher } from "./modules/meta/meta.service.js";
+import { registerDeliveryRoutes, registerDeliveryWebhook } from "./modules/delivery/delivery.routes.js";
+import { registerPaymentRoutes } from "./modules/payments/payments.routes.js";
+import { registerAnalyticsRoutes } from "./modules/analytics/analytics.routes.js";
+import { registerTeamRoutes } from "./modules/team/team.routes.js";
+import { registerMarketingRoutes } from "./modules/marketing/marketing.routes.js";
+import { registerAiStudioRoutes } from "./modules/ai-studio/ai-studio.routes.js";
+import { registerAdsRoutes } from "./modules/ads/ads.routes.js";
+import { installCapiDispatcher } from "./modules/ads/capi.service.js";
+import { registerBillingRoutes, registerBillingWebhook } from "./modules/billing/billing.routes.js";
+import { registerSecurityRoutes } from "./modules/security/security.routes.js";
+import { registerCommandRoutes } from "./modules/commands/commands.routes.js";
 import { isDatabaseError } from "./shared/db.js";
 import { OnboardingError } from "./modules/onboarding/onboarding.service.js";
 
@@ -87,6 +99,20 @@ export async function buildApp() {
   await app.register(registerHealthRoutes, { prefix: "/api/v1/health" });
   await app.register(registerInventoryRoutes, { prefix: "/api/v1/inventory" });
   await app.register(registerCustomerRoutes, { prefix: "/api/v1/customers" });
+  await app.register(registerDeliveryRoutes, { prefix: "/api/v1/delivery" });
+  await app.register(registerDeliveryWebhook, { prefix: "/api/delivery" });
+  await app.register(registerPaymentRoutes, { prefix: "/api/v1/payments" });
+  await app.register(registerAnalyticsRoutes, { prefix: "/api/v1/analytics" });
+  await app.register(registerTeamRoutes, { prefix: "/api/v1/team" });
+  await app.register(registerMarketingRoutes, { prefix: "/api/v1/marketing" });
+  await app.register(registerAiStudioRoutes, { prefix: "/api/v1/ai-studio" });
+  await app.register(registerAdsRoutes, { prefix: "/api/v1/ads" });
+  await app.register(registerBillingRoutes, { prefix: "/api/v1/billing" });
+  await app.register(registerSecurityRoutes, { prefix: "/api/v1/security" });
+  await app.register(registerCommandRoutes, { prefix: "/api/v1/commands" });
+  await app.register(registerBillingWebhook, { prefix: "/api/billing" });
+  installCapiDispatcher(app);
+  installMetaCommentDispatcher(app);
   await app.register(registerAiReplyRoutes, { prefix: "/api/v1/inbox" });
   await app.register(registerSystemRoutes, { prefix: "/api/v1/system" });
   await app.register(registerOnboardingRoutes, {

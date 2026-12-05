@@ -19,6 +19,7 @@ export type ProductDocument = {
   category?: string;
   description?: string;
   images?: string[];
+  imageVectors?: number[][];
   imageUrl?: string;
   stock?: number;
   status: "draft" | "active" | "archived";
@@ -246,6 +247,54 @@ export async function ensureIndexes(db: Db) {
     .collection("orders")
     .createIndex({ shopId: 1, requestId: 1 }, { unique: true });
   await db.collection("orders").createIndex({ shopId: 1, createdAt: -1 });
+  await db.collection("courierAccounts").createIndex(
+    { shopId: 1, provider: 1 },
+    { unique: true },
+  );
+  await db.collection("shipments").createIndex(
+    { shopId: 1, requestId: 1 },
+    { unique: true },
+  );
+  await db.collection("shipments").createIndex({ shopId: 1, updatedAt: -1 });
+  await db.collection("shipments").createIndex({ shopId: 1, orderId: 1 });
+  await db.collection("payments").createIndex(
+    { shopId: 1, requestId: 1 },
+    { unique: true },
+  );
+  await db.collection("payments").createIndex({ shopId: 1, updatedAt: -1 });
+  await db.collection("codSettlements").createIndex(
+    { shopId: 1, requestId: 1 },
+    { unique: true },
+  );
+  await db.collection("codSettlements").createIndex({ shopId: 1, settlementDate: -1 });
+  await db.collection("metaOAuthStates").createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0 },
+  );
+  await db.collection("metaConnections").createIndex(
+    { shopId: 1, pageId: 1 },
+    { unique: true },
+  );
+  await db.collection("metaConnections").createIndex({ pageId: 1, status: 1 });
+  await db.collection("metaDeletionRequests").createIndex({ deletedAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
+  await db.collection("staffInvitations").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await db.collection("staffInvitations").createIndex({ shopId: 1, email: 1, acceptedAt: 1 });
+  await db.collection("coupons").createIndex({ shopId: 1, code: 1 }, { unique: true });
+  await db.collection("coupons").createIndex({ shopId: 1, status: 1, expiry: 1 });
+  await db.collection("customerSegments").createIndex({ shopId: 1, createdAt: -1 });
+  await db.collection("campaigns").createIndex({ shopId: 1, status: 1, scheduledAt: 1 });
+  await db.collection("commentRules").createIndex({ shopId: 1, enabled: 1 });
+  await db.collection("socialComments").createIndex({ shopId: 1, createdAt: -1 });
+  await db.collection("socialComments").createIndex({ shopId: 1, status: 1, createdAt: -1 });
+  await db.collection("socialComments").createIndex({ status: 1, scheduledAt: 1 });
+  await db.collection("aiStudioDrafts").createIndex({ shopId: 1, createdAt: -1 });
+  await db.collection("adTracking").createIndex({ shopId: 1 }, { unique: true });
+  await db.collection("metaCapiEvents").createIndex({ status: 1, nextAttemptAt: 1 });
+  await db.collection("metaCapiEvents").createIndex({ shopId: 1, createdAt: -1 });
+  await db.collection("billingSubscriptions").createIndex({ shopId: 1 }, { unique: true });
+  await db.collection("billingInvoices").createIndex({ shopId: 1, createdAt: -1 });
+  await db.collection("billingWebhookEvents").createIndex({ receivedAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
+  await db.collection("aiCommands").createIndex({ shopId: 1, createdAt: -1 });
 }
 export function publicDocument<T extends { _id: string }>(
   document: T,

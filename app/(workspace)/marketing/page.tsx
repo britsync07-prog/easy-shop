@@ -1,5 +1,5 @@
-import { ModuleShell } from "@/components/layout/module-shell";
+import MarketingWorkspace from "@/components/marketing/marketing-workspace";
 export const metadata = { title: "Marketing" };
 export default function Page() {
-  return <ModuleShell slug="marketing" />;
+  return <MarketingWorkspace />;
 }
