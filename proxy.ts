@@ -44,6 +44,8 @@ export function proxy(request: NextRequest) {
     if (domain && host === `www.${domain}`) {
       const destination = request.nextUrl.clone();
       destination.hostname = domain;
+      destination.protocol = "https:";
+      destination.port = "";
       return NextResponse.redirect(destination);
     }
     const legacy = request.nextUrl.pathname.match(
@@ -53,6 +55,8 @@ export function proxy(request: NextRequest) {
       const destination = request.nextUrl.clone();
       destination.hostname = `${legacy[1]}.${domain}`;
       destination.pathname = legacy[2] || "/";
+      destination.protocol = "https:";
+      destination.port = "";
       return NextResponse.redirect(destination);
     }
     return NextResponse.next();
