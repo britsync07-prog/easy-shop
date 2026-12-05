@@ -11,9 +11,9 @@ import {
   Store,
   Package,
   RefreshCw,
-  AlertCircle,
 } from "lucide-react";
 import { onboardingService as service } from "@/services/commerce";
+import { metaService } from "@/services/meta";
 import { ApiError } from "@/lib/api/client";
 import { rememberShop, rememberedShop, formatMoney } from "@/adapters/commerce";
 import type {
@@ -93,9 +93,6 @@ export default function OnboardingExperience({
   const [userModifiedLanguage, setUserModifiedLanguage] = useState(false);
   const [pendingCountryChange, setPendingCountryChange] =
     useState<CountryData | null>(null);
-
-  // Meta connection UX
-  const [metaAttempted, setMetaAttempted] = useState(false);
 
   // Step 2 product validation
   const [productErrors, setProductErrors] = useState<Record<string, string>>(
@@ -345,6 +342,20 @@ export default function OnboardingExperience({
     } catch (e) {
       setError(e as ApiError);
     } finally {
+      setPending(false);
+    }
+  }
+
+  async function connectMeta() {
+    if (!state || pending) return;
+    setPending(true);
+    setError(null);
+    setNotice("");
+    try {
+      const { url } = await metaService.connect(state.shop.id);
+      window.location.assign(url);
+    } catch (e) {
+      setError(e as ApiError);
       setPending(false);
     }
   }
@@ -937,37 +948,12 @@ export default function OnboardingExperience({
                             </div>
                           </div>
 
-                          {metaAttempted && (
-                            <div
-                              role="status"
-                              className="setup-meta-notice"
-                              aria-live="polite"
-                            >
-                              <AlertCircle size={16} />
-                              <div>
-                                <strong>
-                                  Meta connection is not configured in this
-                                  development environment.
-                                </strong>
-                                <p>
-                                  Required Meta App OAuth credentials are not
-                                  configured locally. You can continue setup
-                                  with a website-only storefront and connect
-                                  channels later in Settings.
-                                </p>
-                              </div>
-                            </div>
-                          )}
-
                           <div className="setup-meta-actions-primary">
                             <button
                               type="button"
                               className="launch-button"
                               disabled={pending}
-                              onClick={() => {
-                                setMetaAttempted(true);
-                                setNotice("");
-                              }}
+                              onClick={() => void connectMeta()}
                             >
                               Connect Facebook & Instagram
                             </button>
