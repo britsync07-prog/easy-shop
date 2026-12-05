@@ -38,16 +38,21 @@ export async function registerMetaRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get("/:shopId/connect", async (request) => {
+  app.get("/:shopId/connect", async (request, reply) => {
     const { shopId } = request.params as { shopId: string };
     if (!request.authUser)
-      return { code: "AUTH_REQUIRED", message: "Log in to connect Meta." };
+      return reply
+        .code(401)
+        .send({ code: "AUTH_REQUIRED", message: "Log in to connect Meta." });
     return metaService.startOAuth(shopId, request.authUser.id);
   });
-  app.get("/:shopId/connections", async (request) => {
+  app.get("/:shopId/connections", async (request, reply) => {
     const { shopId } = request.params as { shopId: string };
     if (!request.authUser)
-      return { code: "AUTH_REQUIRED", message: "Log in to view Meta connections." };
+      return reply.code(401).send({
+        code: "AUTH_REQUIRED",
+        message: "Log in to view Meta connections.",
+      });
     await metaService.assertConnectionAccess(shopId, request.authUser.id);
     return metaService.listConnections(shopId);
   });
