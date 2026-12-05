@@ -145,7 +145,9 @@ export class OnboardingService {
     currency: string;
     ownerUserId?: string;
   }) {
-    const check = await this.checkSubdomain(input.subdomain ?? input.shopName);
+    const check = await this.checkSubdomain(
+      input.subdomain?.trim() || input.shopName,
+    );
     if (!check.available)
       throw new OnboardingError(
         "Subdomain is not available.",

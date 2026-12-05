@@ -15,6 +15,7 @@ import { rememberedShop, subscribeShop } from "@/adapters/commerce";
 import { useSession } from "@/components/auth/session-provider";
 import { apiRequest } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
+import { storefrontUrl } from "@/lib/storefront-url";
 import { Textarea, SearchInput, Select } from "@/components/ui/fields";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
@@ -123,7 +124,7 @@ function Reviews({ shopId }: { shopId: string | null }) {
               {shop?.status === "launched" && (
                 <Link
                   className="button button-secondary"
-                  href={`/store/${shop.subdomain}#store-reviews`}
+                  href={`${storefrontUrl(shop.subdomain)}#store-reviews`}
                   target="_blank"
                 >
                   View storefront <ArrowUpRight size={16} />
@@ -267,7 +268,7 @@ function Reviews({ shopId }: { shopId: string | null }) {
                   {shop?.status === "launched" ? (
                     <Link
                       className="button button-primary"
-                      href={`/store/${shop.subdomain}#store-reviews`}
+                  href={`${storefrontUrl(shop.subdomain)}#store-reviews`}
                       target="_blank"
                     >
                       View your review section <ArrowUpRight size={16} />

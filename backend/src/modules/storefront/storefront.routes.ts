@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { connectDb } from "../../shared/db.js";
 import { collections, amount } from "../../shared/models.js";
 import { config } from "../../shared/config.js";
+import { storefrontUrl } from "../../shared/storefront-url.js";
 import { templateCatalog, resolveTemplateId } from "../onboarding/template-catalog.js";
 
 const toSlug = (text: string) =>
@@ -26,7 +27,7 @@ export async function registerStorefrontRoutes(app: FastifyInstance) {
       const ledger = variants.length ? await c.ledger.find({ shopId: shop._id, variantId: { $in: variants.map((variant) => variant._id) } }).toArray() : [];
       const stock = ledger.length ? ledger.reduce((sum, entry) => sum + entry.deltaQuantity, 0) : variants.length ? variants.reduce((sum, variant) => sum + (variant.openingStock || 0), 0) : Number(product.stock || 0);
       const slug = product.slug || toSlug(product.name) || `product-${product._id}`;
-      const link = `${config.appOrigin}/store/${encodeURIComponent(subdomain)}/products/${encodeURIComponent(slug)}`;
+      const link = storefrontUrl(subdomain, `/products/${encodeURIComponent(slug)}`);
       const image = (Array.isArray(product.images) && product.images[0]) || product.imageUrl || "";
       return `<item><g:id>${xml(product._id)}</g:id><g:title>${xml(product.name)}</g:title><g:description>${xml(product.description || product.name)}</g:description><g:availability>${stock > 0 ? "in stock" : "out of stock"}</g:availability><g:condition>new</g:condition><g:price>${xml(amount(product.price).toFixed(2))} ${xml(shop.currency)}</g:price><g:link>${xml(link)}</g:link>${image ? `<g:image_link>${xml(image)}</g:image_link>` : ""}<g:brand>${xml(shop.displayName)}</g:brand></item>`;
     }));

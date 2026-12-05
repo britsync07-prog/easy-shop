@@ -35,6 +35,7 @@ import { StorefrontChat } from "./storefront-chat";
 import { storefrontService } from "@/services/commerce";
 import { ApiError } from "@/lib/api/client";
 import { formatMoney, productPath } from "@/adapters/commerce";
+import { storefrontUrl } from "@/lib/storefront-url";
 import type { PublicStore, ProductDetail } from "@/types/commerce";
 import "@/styles/storefront.css";
 import "@/styles/storefront-redesign.css";
@@ -230,7 +231,11 @@ export default function StorefrontExperience({
     (section !== "tracking" || commerceUi.orders) &&
     content.design.sections.includes(section);
   const ownerPreviewTheme = store?.shop.ownerPreview ? theme.id : undefined;
-  const storeHome = `/store/${encodeURIComponent(subdomain)}${ownerPreviewTheme ? `?preview=true&theme=${encodeURIComponent(ownerPreviewTheme)}` : ""}`;
+  const storeHome = storefrontUrl(subdomain, {
+    search: ownerPreviewTheme
+      ? new URLSearchParams({ preview: "true", theme: ownerPreviewTheme })
+      : undefined,
+  });
   const selectedVariant = useMemo(() => {
     return (
       product?.variants.find((v) => v.id === variant) ?? product?.variants[0]
@@ -693,7 +698,7 @@ export default function StorefrontExperience({
                     store.shop.currency,
                   )}
                   path={
-                    productPath(subdomain, product) || `/store/${subdomain}`
+                    productPath(subdomain, product) || storefrontUrl(subdomain)
                   }
                   variant={
                     selectedVariant?.title === "Default"
@@ -1051,8 +1056,7 @@ export default function StorefrontExperience({
                               productName={p.name}
                               price={formatMoney(p.price, store.shop.currency)}
                               path={
-                                productPath(subdomain, p) ||
-                                `/store/${subdomain}`
+                                productPath(subdomain, p) || storefrontUrl(subdomain)
                               }
                               themeId={theme.id}
                             />

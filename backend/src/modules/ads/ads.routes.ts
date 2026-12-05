@@ -4,6 +4,7 @@ import { z } from "zod";
 import { connectDb } from "../../shared/db.js";
 import { collections } from "../../shared/models.js";
 import { config } from "../../shared/config.js";
+import { storefrontUrl } from "../../shared/storefront-url.js";
 
 type Tracking = { _id: string; shopId: string; metaPixelId: string | null; enabled: boolean; updatedAt: string; updatedBy: string; lastTestAt?: string };
 const params = z.object({ shopId: z.string().uuid() });
@@ -27,7 +28,7 @@ export async function registerAdsRoutes(app: FastifyInstance) {
   app.post("/:shopId/test-event", async (request, reply) => {
     const { shopId } = params.parse(request.params); const db = await connectDb(); const tracking = await db.collection<Tracking>("adTracking").findOne({ shopId, enabled: true });
     if (!tracking?.metaPixelId || !config.metaCapiAccessToken) return reply.code(409).send({ code: "TRACKING_NOT_CONFIGURED", message: "Set a Pixel ID and CAPI access token before testing events." });
-    const eventId = `test:${randomUUID()}`; const body = { data: [{ event_name: "PageView", event_time: Math.floor(Date.now() / 1000), event_id: eventId, action_source: "website", event_source_url: `${config.appOrigin}/store/test` }], ...(config.metaCapiTestEventCode ? { test_event_code: config.metaCapiTestEventCode } : {}) };
+    const eventId = `test:${randomUUID()}`; const body = { data: [{ event_name: "PageView", event_time: Math.floor(Date.now() / 1000), event_id: eventId, action_source: "website", event_source_url: storefrontUrl("test") }], ...(config.metaCapiTestEventCode ? { test_event_code: config.metaCapiTestEventCode } : {}) };
     const response = await fetch(`https://graph.facebook.com/${config.metaGraphApiVersion}/${tracking.metaPixelId}/events?access_token=${encodeURIComponent(config.metaCapiAccessToken)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return reply.code(502).send({ code: "META_EVENT_TEST_FAILED", message: "Meta rejected the test event. Check Pixel, CAPI token, and test event code." });
     const now = new Date().toISOString(); await db.collection<Tracking>("adTracking").updateOne({ _id: tracking._id }, { $set: { lastTestAt: now } });

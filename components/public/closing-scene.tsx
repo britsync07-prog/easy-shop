@@ -44,7 +44,7 @@ export function ClosingScene() {
                 Storefront Live
               </span>
               <span className="closing-env-url">
-                easy-shop.app/store/sunday-studio
+                sunday-studio.nobleshop.uk
               </span>
             </div>
             <div className="closing-env-supervision">

@@ -21,6 +21,7 @@ import {
 import { apiRequest, ApiError } from "@/lib/api/client";
 import { rememberedShop, subscribeShop } from "@/adapters/commerce";
 import { Button } from "@/components/ui/button";
+import { storefrontUrl } from "@/lib/storefront-url";
 import { Input, Textarea } from "@/components/ui/fields";
 import {
   StorefrontHero,
@@ -320,7 +321,9 @@ function WebsiteEditorForm({
             <Link
               className="button button-secondary"
               target="_blank"
-              href={`/store/${current.shop.subdomain}${current.shop.status === "draft" ? "?preview=true" : ""}`}
+              href={storefrontUrl(current.shop.subdomain, {
+                search: current.shop.status === "draft" ? "preview=true" : "",
+              })}
             >
               Open saved storefront <ArrowUpRight size={16} />
             </Link>
@@ -531,7 +534,17 @@ function WebsiteEditorForm({
                 key={`${current.version}-${previewTheme}`}
                 title="Live storefront preview"
                 className={mobile ? "mobile" : ""}
-                src={`/store/${current.shop.subdomain}?preview=true&theme=${previewTheme || draft.design.themeId || current.shop.selectedTemplateId}&v=${current.version}`}
+                src={storefrontUrl(current.shop.subdomain, {
+                  search: new URLSearchParams({
+                    preview: "true",
+                    theme:
+                      previewTheme ||
+                      draft.design.themeId ||
+                      current.shop.selectedTemplateId ||
+                      "",
+                    v: String(current.version),
+                  }),
+                })}
               />
             </section>
           ) : (

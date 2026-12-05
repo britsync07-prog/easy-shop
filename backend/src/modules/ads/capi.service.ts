@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ClientSession, Db } from "mongodb";
 import { config } from "../../shared/config.js";
+import { storefrontUrl } from "../../shared/storefront-url.js";
 
 type Tracking = { shopId: string; metaPixelId: string | null; enabled: boolean };
 type CapiEvent = { _id: string; shopId: string; pixelId: string; eventId: string; eventTime: number; sourceUrl: string; userAgent?: string; hashedPhone: string; currency: string; value: number; contentIds: string[]; status: "queued" | "retry" | "sent" | "failed"; attempts: number; nextAttemptAt: Date; createdAt: string; updatedAt: string; lastError?: string };
@@ -13,7 +14,7 @@ export async function queuePurchaseCapiEvent(db: Db, session: ClientSession, inp
   const stamp = new Date();
   await db.collection<CapiEvent>("metaCapiEvents").updateOne(
     { _id: `purchase:${input.orderId}` },
-    { $setOnInsert: { _id: `purchase:${input.orderId}`, shopId: input.shopId, pixelId: tracking.metaPixelId, eventId: input.orderId, eventTime: Math.floor(stamp.getTime() / 1000), sourceUrl: `${config.appOrigin}/store/${encodeURIComponent(input.subdomain)}`, ...(input.userAgent ? { userAgent: input.userAgent.slice(0, 512) } : {}), hashedPhone: sha256(input.phone.replace(/\D/g, "")), currency: input.currency, value: input.value, contentIds: input.productIds, status: "queued", attempts: 0, nextAttemptAt: stamp, createdAt: stamp.toISOString(), updatedAt: stamp.toISOString() } },
+    { $setOnInsert: { _id: `purchase:${input.orderId}`, shopId: input.shopId, pixelId: tracking.metaPixelId, eventId: input.orderId, eventTime: Math.floor(stamp.getTime() / 1000), sourceUrl: storefrontUrl(input.subdomain), ...(input.userAgent ? { userAgent: input.userAgent.slice(0, 512) } : {}), hashedPhone: sha256(input.phone.replace(/\D/g, "")), currency: input.currency, value: input.value, contentIds: input.productIds, status: "queued", attempts: 0, nextAttemptAt: stamp, createdAt: stamp.toISOString(), updatedAt: stamp.toISOString() } },
     { upsert: true, session },
   );
 }

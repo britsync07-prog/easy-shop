@@ -16,6 +16,11 @@ import { onboardingService as service } from "@/services/commerce";
 import { metaService } from "@/services/meta";
 import { ApiError } from "@/lib/api/client";
 import { rememberShop, rememberedShop, formatMoney } from "@/adapters/commerce";
+import {
+  storefrontDisplayUrl,
+  storefrontUrl,
+  suggestStorefrontSubdomain,
+} from "@/lib/storefront-url";
 import type {
   OnboardingState,
   StoreTemplate,
@@ -85,6 +90,8 @@ export default function OnboardingExperience({
   const [notice, setNotice] = useState("");
   const [resume, setResume] = useState("");
   const [checked, setChecked] = useState(false);
+  const [subdomainManuallyEdited, setSubdomainManuallyEdited] =
+    useState(false);
   const [launchConsent, setLaunchConsent] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -129,6 +136,7 @@ export default function OnboardingExperience({
       aiMode: next.shop.aiMode,
       templateId: next.shop.selectedTemplateId ?? "",
     }));
+    setSubdomainManuallyEdited(true);
     setTemplates(next.templates);
   }
 
@@ -238,8 +246,16 @@ export default function OnboardingExperience({
   }, [enabled]);
 
   function change(name: keyof typeof initial, value: string) {
-    setValues((v) => ({ ...v, [name]: value }));
-    if (name === "subdomain") setChecked(false);
+    setValues((v) => {
+      const next = { ...v, [name]: value };
+      if (name === "shopName" && !subdomainManuallyEdited)
+        next.subdomain = suggestStorefrontSubdomain(value);
+      return next;
+    });
+    if (name === "subdomain") {
+      setSubdomainManuallyEdited(true);
+      setChecked(false);
+    }
     setNotice("");
 
     // Live error clearing for product fields
@@ -540,6 +556,22 @@ export default function OnboardingExperience({
     );
   }
 
+  function addressPreview() {
+    const candidate =
+      values.subdomain || suggestStorefrontSubdomain(values.shopName);
+    if (!candidate)
+      return (
+        <small className="field-hint">
+          Your public address will be created from your shop name.
+        </small>
+      );
+    return (
+      <small className="field-hint">
+        Customers will visit <code>{storefrontDisplayUrl(candidate)}</code>
+      </small>
+    );
+  }
+
   const launched = state?.shop.status === "launched";
 
   // Build language lists based on selected country
@@ -681,7 +713,7 @@ export default function OnboardingExperience({
                   <Store size={36} />
                   <h2>{state.shop.displayName}</h2>
                   <Link
-                    href={`/store/${state.shop.subdomain}`}
+                    href={storefrontUrl(state.shop.subdomain)}
                     className="launch-button"
                   >
                     Open storefront <ArrowRight size={16} />
@@ -723,6 +755,7 @@ export default function OnboardingExperience({
                             minLength: 3,
                             maxLength: 40,
                           })}
+                          {addressPreview()}
                         </div>
 
                         <button
@@ -841,6 +874,7 @@ export default function OnboardingExperience({
                             minLength: 3,
                             maxLength: 40,
                           })}
+                          {addressPreview()}
                         </div>
                         {field("address", "Business address (optional)", {
                           required: false,
@@ -1081,7 +1115,7 @@ export default function OnboardingExperience({
                           </div>
                           <div>
                             <dt>Address</dt>
-                            <dd>/store/{state.shop.subdomain}</dd>
+                            <dd>{storefrontDisplayUrl(state.shop.subdomain)}</dd>
                           </div>
                           <div>
                             <dt>Catalog</dt>

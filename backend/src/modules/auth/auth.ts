@@ -81,7 +81,7 @@ export function sessionToken(request: FastifyRequest) {
   return token && /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
 function cookie(token: string, age = lifetime) {
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${config.appOrigin.startsWith("https:") ? "; Secure" : ""}`;
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${config.sessionCookieDomain ? `; Domain=${config.sessionCookieDomain}` : ""}${config.appOrigin.startsWith("https:") ? "; Secure" : ""}`;
 }
 async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");

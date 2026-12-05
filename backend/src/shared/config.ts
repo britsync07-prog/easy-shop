@@ -15,6 +15,7 @@ const result = z
       .regex(/^[a-zA-Z0-9_-]+$/)
       .default("easy_shop"),
     APP_ORIGIN: z.string().url().default("http://localhost:3000"),
+    SESSION_COOKIE_DOMAIN: z.string().optional(),
     OPENAI_API_KEY: z.string().default(""),
     OPENAI_MODEL: z.string().default("gpt-4o-mini"),
     AI_REPLY_PROVIDER: z.enum(["openai", "rule"]).default("rule"),
@@ -79,6 +80,12 @@ if (env.NODE_ENV === "production") {
     required.push("OPENAI_API_KEY (required when AI_REPLY_PROVIDER=openai)");
   if (new URL(env.APP_ORIGIN).protocol !== "https:")
     required.push("APP_ORIGIN (must use HTTPS)");
+  if (env.SESSION_COOKIE_DOMAIN) {
+    const parent = env.SESSION_COOKIE_DOMAIN.replace(/^\./, "").toLowerCase();
+    const hostname = new URL(env.APP_ORIGIN).hostname.toLowerCase();
+    if (parent !== hostname)
+      required.push("SESSION_COOKIE_DOMAIN (must match APP_ORIGIN hostname)");
+  }
   if (
     (env.META_APP_SECRET || env.META_WEBHOOK_VERIFY_TOKEN || env.META_TOKEN_ENCRYPTION_KEY) &&
     new URL(env.META_REDIRECT_URI).protocol !== "https:"
@@ -97,6 +104,7 @@ export const config = {
   mongoUri: env.MONGODB_URI,
   mongoDatabase: env.MONGODB_DB_NAME,
   appOrigin: env.APP_ORIGIN,
+  sessionCookieDomain: env.SESSION_COOKIE_DOMAIN,
   openaiApiKey: env.OPENAI_API_KEY,
   openaiModel: env.OPENAI_MODEL,
   aiReplyProvider: env.AI_REPLY_PROVIDER,

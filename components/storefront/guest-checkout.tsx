@@ -6,6 +6,7 @@ import { Input, Textarea } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api/client";
 import { formatMoney } from "@/adapters/commerce";
+import { storefrontUrl } from "@/lib/storefront-url";
 import { getStorefrontTheme } from "@/config/storefront-themes";
 import type { PublicStore } from "@/types/commerce";
 export type GuestCartItem = {
@@ -137,7 +138,7 @@ export function GuestCheckout({
   }
   function download() {
     if (!receipt || !credentials) return;
-    const text = `${store.shop.displayName}\nOrder: ${receipt.id}\nPhone: ${buyer.phone}\nPrivate receipt key: ${credentials.receiptKey}\nTotal: ${formatMoney(receipt.total, receipt.currency)}\nStatus: Awaiting seller confirmation\n\nKeep this receipt private. The key allows a review after delivery.\nTrack your order at ${location.origin}/store/${store.shop.subdomain}#order-tracking`;
+    const text = `${store.shop.displayName}\nOrder: ${receipt.id}\nPhone: ${buyer.phone}\nPrivate receipt key: ${credentials.receiptKey}\nTotal: ${formatMoney(receipt.total, receipt.currency)}\nStatus: Awaiting seller confirmation\n\nKeep this receipt private. The key allows a review after delivery.\nTrack your order at ${storefrontUrl(store.shop.subdomain)}#order-tracking`;
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url;

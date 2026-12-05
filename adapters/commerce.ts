@@ -1,4 +1,5 @@
 import type { PublicProduct } from "@/types/commerce";
+import { storefrontUrl } from "@/lib/storefront-url";
 /** Prefer canonical slugs; normalization remains a compatibility fallback for older servers. */
 export function productPath(
   subdomain: string,
@@ -13,9 +14,16 @@ export function productPath(
       .replace(/[^a-z0-9-]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .replace(/-{2,}/g, "-");
-  return slug
-    ? `/store/${encodeURIComponent(subdomain)}/products/${encodeURIComponent(slug)}?productId=${encodeURIComponent(product.id)}${previewTheme ? `&preview=true&theme=${encodeURIComponent(previewTheme)}` : ""}`
-    : null;
+  if (!slug) return null;
+  const search = new URLSearchParams({ productId: product.id });
+  if (previewTheme) {
+    search.set("preview", "true");
+    search.set("theme", previewTheme);
+  }
+  return storefrontUrl(subdomain, {
+    path: `/products/${encodeURIComponent(slug)}`,
+    search,
+  });
 }
 export function formatMoney(value: number, currency: string) {
   try {

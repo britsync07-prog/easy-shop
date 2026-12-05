@@ -14,7 +14,11 @@ services:
       retries: 3
 
   frontend:
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_STOREFRONT_ROOT_DOMAIN: ${NEXT_PUBLIC_STOREFRONT_ROOT_DOMAIN:-}
+        NEXT_PUBLIC_STOREFRONT_PROTOCOL: ${NEXT_PUBLIC_STOREFRONT_PROTOCOL:-https}
     env_file: ./.env
     environment:
       BACKEND_API_URL: http://backend:4000
