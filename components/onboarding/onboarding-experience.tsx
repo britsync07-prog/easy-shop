@@ -336,7 +336,7 @@ export default function OnboardingExperience({
         new ApiError(
           400,
           "VALIDATION_ERROR",
-          "Use 3–40 characters for the shop address.",
+          "Use 3–40 characters for the website address.",
         ),
       );
       return;
@@ -349,8 +349,8 @@ export default function OnboardingExperience({
       setChecked(result.available);
       setNotice(
         result.available
-          ? "This address is available. It is reserved when you save."
-          : `That address is taken. Try ${result.suggestions.join(", ")}.`,
+          ? "This website address is available. It is reserved when you save."
+          : `That website address is taken. Try ${result.suggestions.join(", ")}.`,
       );
     } catch (e) {
       setError(e as ApiError);
@@ -751,11 +751,14 @@ export default function OnboardingExperience({
                             minLength: 2,
                             maxLength: 120,
                           })}
-                          {field("subdomain", "Shop address", {
+                          {field("subdomain", "Website address", {
                             minLength: 3,
                             maxLength: 40,
                           })}
                           {addressPreview()}
+                          <small className="field-hint">
+                            This creates your storefront URL, not your business location.
+                          </small>
                         </div>
 
                         <button
@@ -764,7 +767,7 @@ export default function OnboardingExperience({
                           onClick={checkAddress}
                         >
                           {checked ? <Check size={14} /> : <Store size={14} />}{" "}
-                          Check address availability
+                          Check website address
                         </button>
 
                         <div className="setup-field-grid">
@@ -870,13 +873,13 @@ export default function OnboardingExperience({
                           {field("displayName", "Display name", {
                             minLength: 1,
                           })}
-                          {field("subdomain", "Shop address", {
+                          {field("subdomain", "Website address", {
                             minLength: 3,
                             maxLength: 40,
                           })}
                           {addressPreview()}
                         </div>
-                        {field("address", "Business address (optional)", {
+                        {field("address", "Business location (optional)", {
                           required: false,
                         })}
                         <div className="setup-field-grid">
