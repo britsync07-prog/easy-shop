@@ -14,3 +14,6 @@ playwright-report/
 .checkpoints/
 *.log
 *.webm
+
+# local browser cache
+.playwright-browsers/

@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useSession } from "@/components/auth/session-provider";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Layers2,
@@ -13,7 +12,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { onboardingService as service } from "@/services/commerce";
-import { metaService } from "@/services/meta";
 import { ApiError } from "@/lib/api/client";
 import { rememberShop, rememberedShop, formatMoney } from "@/adapters/commerce";
 import {
@@ -25,7 +23,6 @@ import type {
   OnboardingState,
   StoreTemplate,
   Language,
-  AiMode,
 } from "@/types/commerce";
 import {
   COUNTRIES,
@@ -40,18 +37,13 @@ import {
 } from "@/lib/validation/product-errors";
 
 const steps = [
-  "Start",
-  "Shop",
+  "Store",
+  "Selling details",
   "First product",
-  "Channels",
-  "AI mode",
-  "Template",
-  "Launch",
+  "Preview & publish",
 ];
 
 const initial = {
-  ownerName: "",
-  email: "",
   shopName: "",
   subdomain: "",
   category: "fashion",
@@ -60,13 +52,19 @@ const initial = {
   language: "bn" as Language,
   displayName: "",
   address: "",
+  supportEmail: "",
+  supportPhone: "",
   deliveryCharge: "0",
+  deliveryArea: "",
+  deliveryEstimate: "",
   returnDays: "3",
+  returnPolicy: "",
   codAllowed: "true",
   productName: "",
+  productImageUrl: "",
+  productDescription: "",
   price: "",
   stock: "",
-  aiMode: "suggest",
   templateId: "",
 };
 
@@ -75,15 +73,11 @@ export default function OnboardingExperience({
 }: {
   enabled: boolean;
 }) {
-  const { user } = useSession();
   const [state, setState] = useState<OnboardingState | null>(null);
   const [step, setStep] = useState(0);
-  const [values, setValues] = useState({
-    ...initial,
-    ownerName: user.name,
-    email: user.email,
-  });
-  const [templates, setTemplates] = useState<StoreTemplate[]>([]);
+  const [values, setValues] = useState(initial);
+  // Kept for backwards-compatible saved setup data; template selection has moved out of the launch path.
+  const [templates] = useState<StoreTemplate[]>([]);
   const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<ApiError | null>(null);
@@ -133,11 +127,13 @@ export default function OnboardingExperience({
       deliveryCharge: String(next.shop.policyDefaults.deliveryCharge),
       returnDays: String(next.shop.policyDefaults.returnDays),
       codAllowed: String(next.shop.policyDefaults.codAllowed),
-      aiMode: next.shop.aiMode,
-      templateId: next.shop.selectedTemplateId ?? "",
+      supportEmail: next.shop.supportEmail ?? "",
+      supportPhone: next.shop.supportPhone ?? "",
+      deliveryArea: next.shop.policyDefaults.deliveryArea ?? "",
+      deliveryEstimate: next.shop.policyDefaults.deliveryEstimate ?? "",
+      returnPolicy: next.shop.policyDefaults.returnPolicy ?? "",
     }));
     setSubdomainManuallyEdited(true);
-    setTemplates(next.templates);
   }
 
   async function retrieve(id: string) {
@@ -158,16 +154,12 @@ export default function OnboardingExperience({
       accept(next);
       setStep(
         next.shop.status === "launched"
-          ? 6
+          ? 3
           : next.shop.onboardingStep === "shop"
             ? 1
             : next.shop.onboardingStep === "products"
               ? 2
-              : next.shop.onboardingStep === "channels"
-                ? 3
-                : next.shop.onboardingStep === "ai_mode"
-                  ? 4
-                  : 5,
+              : 3,
       );
       setNotice("Saved shop loaded.");
     } catch (e) {
@@ -207,16 +199,12 @@ export default function OnboardingExperience({
               );
             setStep(
               next.shop.status === "launched"
-                ? 6
+                ? 3
                 : next.shop.onboardingStep === "shop"
                   ? 1
                   : next.shop.onboardingStep === "products"
                     ? 2
-                    : next.shop.onboardingStep === "channels"
-                      ? 3
-                      : next.shop.onboardingStep === "ai_mode"
-                        ? 4
-                        : 5,
+                    : 3,
             );
           }
         })
@@ -226,19 +214,7 @@ export default function OnboardingExperience({
         .finally(() => {
           if (active) setLoading(false);
         });
-    } else {
-      service
-        .templates()
-        .then((data) => {
-          if (active) setTemplates(data.templates);
-        })
-        .catch((e) => {
-          if (active) setError(e as ApiError);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }
+    } else setLoading(false);
     return () => {
       active = false;
       controller.abort();
@@ -359,34 +335,28 @@ export default function OnboardingExperience({
     }
   }
 
-  async function skipMetaStep() {
-    if (!state || pending) return;
-    setPending(true);
-    setError(null);
-    try {
-      const next = await service.skipMeta(state.shop.id);
-      accept(next);
-      setStep(4);
-      requestAnimationFrame(() => heading.current?.focus());
-    } catch (e) {
-      setError(e as ApiError);
-    } finally {
-      setPending(false);
+  function chooseProductImage(file?: File) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size > 7 * 1024 * 1024) {
+      setError(
+        new ApiError(
+          400,
+          "VALIDATION_ERROR",
+          "Choose a PNG, JPG, or WebP image smaller than 7 MB.",
+        ),
+      );
+      return;
     }
-  }
-
-  async function connectMeta() {
-    if (!state || pending) return;
-    setPending(true);
-    setError(null);
-    setNotice("");
-    try {
-      const { url } = await metaService.connect(state.shop.id, "onboarding");
-      window.location.assign(url);
-    } catch (e) {
-      setError(e as ApiError);
-      setPending(false);
-    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      change("productImageUrl", String(reader.result ?? ""));
+      setProductErrors((previous) => {
+        const next = { ...previous };
+        delete next.productImageUrl;
+        return next;
+      });
+    };
+    reader.readAsDataURL(file);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -399,6 +369,8 @@ export default function OnboardingExperience({
         values.productName,
         values.price,
         values.stock,
+        values.productImageUrl,
+        values.productDescription,
       );
       if (!checkResult.isValid) {
         setProductErrors(checkResult.errors);
@@ -417,8 +389,6 @@ export default function OnboardingExperience({
       let next: OnboardingState;
       if (step === 0)
         next = await service.start({
-          ownerName: values.ownerName.trim(),
-          ...(values.email.trim() ? { email: values.email.trim() } : {}),
           shopName: values.shopName.trim(),
           subdomain: values.subdomain.trim(),
           category: values.category,
@@ -433,10 +403,19 @@ export default function OnboardingExperience({
           displayName: values.displayName.trim(),
           subdomain: values.subdomain,
           ...(values.address.trim() ? { address: values.address.trim() } : {}),
+          ...(values.supportEmail.trim()
+            ? { supportEmail: values.supportEmail.trim() }
+            : {}),
+          ...(values.supportPhone.trim()
+            ? { supportPhone: values.supportPhone.trim() }
+            : {}),
           policyDefaults: {
             deliveryCharge: Number(values.deliveryCharge),
             returnDays: Number(values.returnDays),
             codAllowed: values.codAllowed === "true",
+            deliveryArea: values.deliveryArea.trim(),
+            deliveryEstimate: values.deliveryEstimate.trim(),
+            returnPolicy: values.returnPolicy.trim(),
           },
         });
       else if (step === 2)
@@ -444,12 +423,9 @@ export default function OnboardingExperience({
           name: values.productName.trim(),
           price: Number(values.price),
           stock: Number(values.stock),
+          imageUrl: values.productImageUrl.trim(),
+          description: values.productDescription.trim(),
         });
-      else if (step === 3) next = await service.skipMeta(state.shop.id);
-      else if (step === 4)
-        next = await service.setAiMode(state.shop.id, values.aiMode as AiMode);
-      else if (step === 5)
-        next = await service.selectTemplate(state.shop.id, values.templateId);
       else {
         if (!launchConsent)
           throw new ApiError(
@@ -466,8 +442,15 @@ export default function OnboardingExperience({
           : "Saved to your shop.",
       );
       if (step === 2)
-        setValues((v) => ({ ...v, productName: "", price: "", stock: "" }));
-      setStep(Math.min(6, step + 1));
+        setValues((v) => ({
+          ...v,
+          productName: "",
+          productImageUrl: "",
+          productDescription: "",
+          price: "",
+          stock: "",
+        }));
+      setStep(Math.min(3, step + 1));
       requestAnimationFrame(() => heading.current?.focus());
     } catch (e) {
       const err =
@@ -487,6 +470,10 @@ export default function OnboardingExperience({
           if (iss.path[0] === "name") errMap.productName = human.message;
           else if (iss.path[0] === "price") errMap.price = human.message;
           else if (iss.path[0] === "stock") errMap.stock = human.message;
+          else if (iss.path[0] === "imageUrl")
+            errMap.productImageUrl = "Add a valid product image.";
+          else if (iss.path[0] === "description")
+            errMap.productDescription = "Add a product description of at least 10 characters.";
         });
         if (Object.keys(errMap).length > 0) {
           setProductErrors(errMap);
@@ -618,7 +605,7 @@ export default function OnboardingExperience({
                 (Boolean(state) && i === 0) ||
                 !enabled ||
                 (!state && i > 0) ||
-                (Boolean(launched) && i !== 6)
+                (Boolean(launched) && i !== 3)
               }
               onClick={() => {
                 setStep(i);
@@ -645,25 +632,19 @@ export default function OnboardingExperience({
                 ? "Your front door is open."
                 : [
                     "A shop starts with you.",
-                    "The details that build trust.",
-                    "Give your shop a first product.",
-                    "Start with your storefront.",
-                    "Decide how AI should help.",
-                    "Choose a starting direction.",
-                    "One last look. Then launch.",
+                    "Tell customers how they can buy.",
+                    "Add a product customers can understand.",
+                    "Review the customer experience. Then launch.",
                   ][step]}
             </h1>
             <p>
               {launched
                 ? "Your saved products are now available through the public storefront."
                 : [
-                    "Create your shop, or resume the one you already started.",
-                    "Set a clear name, address and simple policies.",
-                    "Add one real product. You can continue with a template instead.",
-                    "Connect Facebook & Instagram for AI replies, or continue with website-only launch.",
-                    "This saves your preferred mode. Live AI replies are not connected.",
-                    "These are backend test references, not production themes. Selection saves metadata only.",
-                    "Review the saved details. Launch makes this shop publicly readable.",
+                    "Choose your store identity and customer-facing URL. Your account details are already saved.",
+                    "Add support, delivery, payment, and returns details customers need before ordering.",
+                    "Add a real product with a photo, price, availability, and clear description.",
+                    "Preview the details customers will see. Launch makes this shop publicly readable.",
                   ][step]}
             </p>
           </div>
@@ -734,19 +715,10 @@ export default function OnboardingExperience({
                   <fieldset disabled={pending || !enabled}>
                     <legend className="sr-only">{steps[step]} details</legend>
 
-                    {/* Step 0: Shop Basics */}
+                    {/* Step 0: Store identity */}
                     {step === 0 && (
                       <>
                         <div className="setup-field-grid">
-                          {field("ownerName", "Your name", {
-                            minLength: 2,
-                            maxLength: 120,
-                          })}
-                          {field("email", "Email (optional)", {
-                            type: "email",
-                            required: false,
-                            maxLength: 200,
-                          })}
                           {field("shopName", "Shop name", {
                             minLength: 2,
                             maxLength: 120,
@@ -866,7 +838,7 @@ export default function OnboardingExperience({
                       </>
                     )}
 
-                    {/* Step 1: Policies & Address */}
+                    {/* Step 1: Customer support, delivery and payment */}
                     {step === 1 && (
                       <>
                         <div className="setup-field-grid">
@@ -883,6 +855,30 @@ export default function OnboardingExperience({
                           required: false,
                         })}
                         <div className="setup-field-grid">
+                          {field("supportEmail", "Support email", {
+                            type: "email",
+                            required: false,
+                            maxLength: 200,
+                          })}
+                          {field("supportPhone", "Support phone or WhatsApp", {
+                            type: "tel",
+                            required: false,
+                            minLength: 6,
+                            maxLength: 30,
+                          })}
+                        </div>
+                        <p className="setup-helper">
+                          Add at least one support contact. Customers need a way to reach the seller before ordering.
+                        </p>
+                        <div className="setup-field-grid">
+                          {field("deliveryArea", "Where you deliver", {
+                            minLength: 2,
+                            maxLength: 200,
+                          })}
+                          {field("deliveryEstimate", "Estimated delivery time", {
+                            minLength: 2,
+                            maxLength: 200,
+                          })}
                           {field("deliveryCharge", "Delivery charge", {
                             type: "number",
                             min: 0,
@@ -896,6 +892,22 @@ export default function OnboardingExperience({
                             step: "1",
                           })}
                         </div>
+                        <div className="setup-field">
+                          <label htmlFor="setup-returnPolicy">Returns and refunds policy</label>
+                          <textarea
+                            id="setup-returnPolicy"
+                            name="returnPolicy"
+                            value={values.returnPolicy}
+                            onChange={(event) => change("returnPolicy", event.target.value)}
+                            minLength={10}
+                            maxLength={5000}
+                            required
+                            aria-invalid={Boolean(error?.issues.find((issue) => issue.path[0] === "policyDefaults"))}
+                          />
+                          <small className="field-hint">
+                            Explain when customers can return an item and how to request a refund.
+                          </small>
+                        </div>
                         <label className="setup-check">
                           <input
                             type="checkbox"
@@ -906,6 +918,9 @@ export default function OnboardingExperience({
                           />{" "}
                           Cash on delivery allowed
                         </label>
+                        <p className="setup-helper">
+                          Cash on delivery is the available checkout method. Online payments can be connected later from settings.
+                        </p>
                       </>
                     )}
 
@@ -938,6 +953,44 @@ export default function OnboardingExperience({
                           minLength: 2,
                           maxLength: 160,
                         })}
+                        <div className="setup-field">
+                          <label htmlFor="setup-productImage">Primary product image</label>
+                          <input
+                            id="setup-productImage"
+                            name="productImage"
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={(event) => chooseProductImage(event.target.files?.[0])}
+                            required={!values.productImageUrl}
+                            aria-invalid={Boolean(productErrors.productImageUrl)}
+                            aria-describedby="product-image-help"
+                          />
+                          <small id="product-image-help" className="field-hint">
+                            PNG, JPG, or WebP up to 7 MB. This is the image customers see first.
+                          </small>
+                          {productErrors.productImageUrl && (
+                            <small className="setup-field-error">{productErrors.productImageUrl}</small>
+                          )}
+                        </div>
+                        <div className="setup-field">
+                          <label htmlFor="setup-productDescription">Product description</label>
+                          <textarea
+                            id="setup-productDescription"
+                            name="productDescription"
+                            value={values.productDescription}
+                            onChange={(event) => change("productDescription", event.target.value)}
+                            minLength={10}
+                            maxLength={5000}
+                            required
+                            aria-invalid={Boolean(productErrors.productDescription)}
+                          />
+                          <small className="field-hint">
+                            Describe what the customer receives, key material or size details, and anything important before purchase.
+                          </small>
+                          {productErrors.productDescription && (
+                            <small className="setup-field-error">{productErrors.productDescription}</small>
+                          )}
+                        </div>
                         <div className="setup-field-grid">
                           {field(
                             "price",
@@ -957,116 +1010,13 @@ export default function OnboardingExperience({
                           })}
                         </div>
                         <p className="setup-helper">
-                          This creates a default variant and opening stock.
-                          Import, images and variant editing are not connected
-                          by the current endpoint.
+                          This creates a default variant and opening stock. You can add more photos, variants, and delivery details from Products after launch.
                         </p>
-                        <button
-                          type="button"
-                          className="launch-link"
-                          onClick={() => setStep(3)}
-                        >
-                          Choose a template instead
-                        </button>
                       </>
                     )}
 
-                    {/* Step 3: Channels / Meta */}
-                    {step === 3 && (
-                      <div className="setup-meta-panel">
-                        <div className="setup-meta-header">
-                          <Store size={28} />
-                          <h2>Connect Facebook & Instagram</h2>
-                          <p>
-                            Link your Facebook Page and Instagram Professional
-                            account to enable AI-assisted buyer replies for
-                            comments, Messenger, and direct messages.
-                          </p>
-                        </div>
-
-                        <div className="setup-meta-card">
-                          <div className="setup-meta-channels">
-                            <div className="setup-meta-channel-item">
-                              <strong>Facebook Messenger</strong>
-                              <small>Customer inquiries & order drafts</small>
-                            </div>
-                            <div className="setup-meta-channel-item">
-                              <strong>Instagram Direct</strong>
-                              <small>
-                                DM replies & product availability questions
-                              </small>
-                            </div>
-                          </div>
-
-                          <div className="setup-meta-actions-primary">
-                            <button
-                              type="button"
-                              className="launch-button"
-                              disabled={pending}
-                              onClick={() => void connectMeta()}
-                            >
-                              Connect Facebook & Instagram
-                            </button>
-
-                            <button
-                              type="button"
-                              className="launch-button secondary"
-                              disabled={pending}
-                              aria-label="Skip for now (Skip Meta & continue)"
-                              onClick={skipMetaStep}
-                            >
-                              Skip for now
-                            </button>
-                          </div>
-
-                          <span className="setup-meta-channel-status">
-                            Channel status:{" "}
-                            {state?.channels.find((c) => c.provider === "meta")
-                              ?.status ?? "Not connected"}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Step 4: AI Mode */}
-                    {step === 4 && (
-                      <div className="setup-radio-group">
-                        {[
-                          {
-                            value: "off",
-                            title: "Off",
-                            copy: "Keep automated assistance switched off.",
-                          },
-                          {
-                            value: "suggest",
-                            title: "Suggest only",
-                            copy: "Save human review as your starting preference.",
-                          },
-                          {
-                            value: "auto_low_risk",
-                            title: "Auto, low risk",
-                            copy: "Store this preference only. No automation runs in this phase.",
-                          },
-                        ].map((m) => (
-                          <label key={m.value}>
-                            <input
-                              type="radio"
-                              name="aiMode"
-                              value={m.value}
-                              checked={values.aiMode === m.value}
-                              onChange={(e) => change("aiMode", e.target.value)}
-                            />
-                            <span>
-                              <strong>{m.title}</strong>
-                              <small>{m.copy}</small>
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    )}
-
                     {/* Step 5: Template */}
-                    {step === 5 && (
+                    {false && step === 5 && (
                       <div className="setup-radio-group">
                         {templates.length === 0 ? (
                           <p>
@@ -1108,8 +1058,8 @@ export default function OnboardingExperience({
                       </div>
                     )}
 
-                    {/* Step 6: Launch Review */}
-                    {step === 6 && state && (
+                    {/* Step 3: Launch Review */}
+                    {step === 3 && state && (
                       <>
                         <dl className="setup-review">
                           <div>
@@ -1117,7 +1067,7 @@ export default function OnboardingExperience({
                             <dd>{state.shop.displayName}</dd>
                           </div>
                           <div>
-                            <dt>Address</dt>
+                            <dt>Storefront URL</dt>
                             <dd>{storefrontDisplayUrl(state.shop.subdomain)}</dd>
                           </div>
                           <div>
@@ -1125,15 +1075,18 @@ export default function OnboardingExperience({
                             <dd>{state.products.length} saved products</dd>
                           </div>
                           <div>
-                            <dt>Template</dt>
+                            <dt>Customer support</dt>
                             <dd>
-                              {state.shop.selectedTemplateId ??
-                                "Default test reference"}
+                              {state.shop.supportEmail ??
+                                state.shop.supportPhone ??
+                                "Not set"}
                             </dd>
                           </div>
                           <div>
-                            <dt>AI preference</dt>
-                            <dd>{state.shop.aiMode} · Service disconnected</dd>
+                            <dt>Delivery</dt>
+                            <dd>
+                              {state.shop.policyDefaults.deliveryArea ?? "Not set"} · {state.shop.policyDefaults.deliveryEstimate ?? "Not set"}
+                            </dd>
                           </div>
                         </dl>
                         {state.launchChecklist.blockers.map((b) => (
@@ -1141,6 +1094,13 @@ export default function OnboardingExperience({
                             {b}
                           </p>
                         ))}
+                        <Link
+                          href={`${storefrontUrl(state.shop.subdomain)}?preview=true`}
+                          className="launch-link"
+                          target="_blank"
+                        >
+                          Preview as a customer <ArrowRight size={14} />
+                        </Link>
                         <label className="setup-check">
                           <input
                             type="checkbox"
@@ -1170,23 +1130,16 @@ export default function OnboardingExperience({
                         disabled={
                           pending ||
                           !enabled ||
-                          (step === 6 &&
+                          (step === 3 &&
                             (!state?.launchChecklist.canLaunch ||
                               !launchConsent))
-                        }
-                        aria-label={
-                          step === 3
-                            ? "Skip for now (Skip Meta & continue)"
-                            : undefined
                         }
                       >
                         {pending
                           ? "Saving…"
-                          : step === 6
+                          : step === 3
                             ? "Launch storefront"
-                            : step === 3
-                              ? "Skip for now"
-                              : step === 0
+                            : step === 0
                                 ? "Create shop"
                                 : "Save & continue"}
                         <ArrowRight size={15} />

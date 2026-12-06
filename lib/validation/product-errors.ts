@@ -652,6 +652,8 @@ export function validateOnboardingFirstProduct(
   name: string,
   price: string | number,
   stock: string | number,
+  imageUrl: string,
+  description: string,
 ): {
   isValid: boolean;
   errors: Record<string, string>;
@@ -670,6 +672,27 @@ export function validateOnboardingFirstProduct(
   } else if (trimmedName.length > 160) {
     errors.productName = "Product name cannot exceed 160 characters.";
     firstField = firstField ?? "productName";
+  }
+
+  const trimmedImageUrl = String(imageUrl || "").trim();
+  if (!trimmedImageUrl) {
+    errors.productImageUrl = "Add a primary product image.";
+    firstField = firstField ?? "productImageUrl";
+  } else if (
+    !/^https?:\/\//i.test(trimmedImageUrl) &&
+    !/^data:image\/(png|jpeg|webp);base64,/i.test(trimmedImageUrl)
+  ) {
+    errors.productImageUrl = "Use a PNG, JPG, WebP, or valid image URL.";
+    firstField = firstField ?? "productImageUrl";
+  }
+
+  const trimmedDescription = String(description || "").trim();
+  if (trimmedDescription.length < 10) {
+    errors.productDescription = "Describe the product in at least 10 characters.";
+    firstField = firstField ?? "productDescription";
+  } else if (trimmedDescription.length > 5000) {
+    errors.productDescription = "Product description cannot exceed 5,000 characters.";
+    firstField = firstField ?? "productDescription";
   }
 
   const priceNum = Number(price);

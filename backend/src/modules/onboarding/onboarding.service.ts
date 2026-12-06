@@ -67,14 +67,41 @@ export function suggestSubdomains(input: string, taken: Set<string>) {
 }
 const now = () => new Date().toISOString();
 export function launchChecklist(shop: Shop, products: FirstProduct[]) {
-  const hasProduct = products.some((p) => p.status === "active"),
-    hasTemplate = Boolean(shop.selectedTemplateId),
+  const hasProduct = products.some(
+      (p) =>
+        p.status === "active" &&
+        Boolean(p.imageUrl?.trim()) &&
+        Boolean(p.description?.trim()),
+    ),
+    hasSupportContact = Boolean(shop.supportEmail || shop.supportPhone),
+    hasDeliverySetup = Boolean(
+      shop.policyDefaults.deliveryArea?.trim() &&
+        shop.policyDefaults.deliveryEstimate?.trim(),
+    ),
+    hasPaymentMethod = shop.policyDefaults.codAllowed,
+    hasReturnPolicy = Boolean(shop.policyDefaults.returnPolicy?.trim()),
     blockers: string[] = [];
   if (!shop.displayName) blockers.push("shop display name missing");
   if (!shop.subdomain) blockers.push("subdomain missing");
-  if (!hasProduct && !hasTemplate)
-    blockers.push("add at least one product or choose a template");
-  return { hasProduct, hasTemplate, canLaunch: !blockers.length, blockers };
+  if (!hasProduct)
+    blockers.push("add at least one active product with an image and description");
+  if (!hasSupportContact)
+    blockers.push("add a customer support email or phone number");
+  if (!hasDeliverySetup)
+    blockers.push("add delivery locations and an estimated delivery time");
+  if (!hasPaymentMethod)
+    blockers.push("enable cash on delivery or connect a payment method");
+  if (!hasReturnPolicy)
+    blockers.push("add a returns and refunds policy");
+  return {
+    hasProduct,
+    hasSupportContact,
+    hasDeliverySetup,
+    hasPaymentMethod,
+    hasReturnPolicy,
+    canLaunch: !blockers.length,
+    blockers,
+  };
 }
 async function audit(
   db: Db,
@@ -134,9 +161,6 @@ export class OnboardingService {
     return { templates: templateCatalog };
   }
   async start(input: {
-    ownerName: string;
-    email?: string;
-    phone?: string;
     language: Owner["language"];
     shopName: string;
     subdomain?: string;
@@ -176,7 +200,7 @@ export class OnboardingService {
           currency: input.currency.toUpperCase(),
           language: input.language,
           status: "draft",
-          onboardingStep: "products",
+          onboardingStep: "shop",
           policyDefaults: {
             deliveryCharge: 0,
             returnDays: 3,
@@ -256,6 +280,8 @@ export class OnboardingService {
         name: product.name,
         price: amount(product.price),
         stock: entries.reduce((sum, e) => sum + e.deltaQuantity, 0),
+        imageUrl: product.images?.[0] ?? product.imageUrl,
+        description: product.description,
         status: product.status as FirstProduct["status"],
         createdAt: product.createdAt,
       });
@@ -345,6 +371,8 @@ export class OnboardingService {
           "country",
           "address",
           "logoUrl",
+          "supportEmail",
+          "supportPhone",
           "language",
         ] as const) {
           if (input[key] !== undefined)
@@ -386,6 +414,8 @@ export class OnboardingService {
             shopId,
             name: input.name,
             ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
+            images: [input.imageUrl],
+            description: input.description,
             slug: normalizeSubdomain(input.name),
             status: "active",
             price: money(input.price),
@@ -421,7 +451,7 @@ export class OnboardingService {
         );
         await c.shops.updateOne(
           { _id: shopId },
-          { $set: { onboardingStep: "channels" } },
+          { $set: { onboardingStep: "launch" } },
           { session },
         );
         await audit(db, session, shop, "product.created", "product", productId);
@@ -499,17 +529,26 @@ export class OnboardingService {
   async launch(shopId: string) {
     return this.mutate(shopId, false, async (db, session, shop) => {
       const c = collections(db);
-      const product = await c.products.findOne(
-        { shopId, status: "active" },
-        { session },
+      const products = await c.products
+        .find({ shopId, status: "active" }, { session })
+        .toArray();
+      const checklist = launchChecklist(
+        publicDocument(shop),
+        products.map((product) => ({
+          id: product._id,
+          shopId,
+          name: product.name,
+          price: amount(product.price),
+          stock: 0,
+          imageUrl: product.images?.[0] ?? product.imageUrl,
+          description: product.description,
+          status: product.status as FirstProduct["status"],
+          createdAt: product.createdAt,
+        })),
       );
-      if (
-        !shop.displayName ||
-        !shop.subdomain ||
-        (!product && !shop.selectedTemplateId)
-      )
+      if (!checklist.canLaunch)
         throw new OnboardingError(
-          "Launch blocked: add at least one product or choose a template",
+          `Launch blocked: ${checklist.blockers.join("; ")}.`,
           409,
           "LAUNCH_BLOCKED",
         );

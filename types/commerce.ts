@@ -29,6 +29,9 @@ export type PolicyDefaults = {
   deliveryCharge: number;
   returnDays: number;
   codAllowed: boolean;
+  deliveryArea?: string;
+  deliveryEstimate?: string;
+  returnPolicy?: string;
   advancePaymentRules?: string;
 };
 
@@ -43,6 +46,8 @@ export type Shop = {
   currency: string;
   address?: string;
   logoUrl?: string;
+  supportEmail?: string;
+  supportPhone?: string;
   language: Language;
   status: ShopStatus;
   onboardingStep: OnboardingStep;
@@ -73,6 +78,7 @@ export type FirstProduct = {
   price: number;
   stock: number;
   imageUrl?: string;
+  description?: string;
   variants?: string[];
   deliveryNotes?: string;
   status: "draft" | "active";
@@ -108,7 +114,10 @@ export type OnboardingState = {
   templates: StoreTemplate[];
   launchChecklist: {
     hasProduct: boolean;
-    hasTemplate: boolean;
+    hasSupportContact: boolean;
+    hasDeliverySetup: boolean;
+    hasPaymentMethod: boolean;
+    hasReturnPolicy: boolean;
     canLaunch: boolean;
     blockers: string[];
   };
@@ -123,15 +132,12 @@ export type OnboardingData = {
 };
 
 export type StartInput = {
-  ownerName: string;
   shopName: string;
   subdomain?: string;
   category: string;
   country: string;
   currency: string;
   language: Language;
-  email?: string;
-  phone?: string;
 };
 export type ShopInput = Partial<
   Pick<
@@ -142,10 +148,18 @@ export type ShopInput = Partial<
     | "country"
     | "currency"
     | "address"
+    | "supportEmail"
+    | "supportPhone"
     | "language"
   >
 > & { policyDefaults?: Partial<PolicyDefaults> };
-export type ProductInput = { name: string; price: number; stock: number };
+export type ProductInput = {
+  name: string;
+  price: number;
+  stock: number;
+  imageUrl: string;
+  description: string;
+};
 export type PublicProduct = {
   slug?: string;
   id: string;
