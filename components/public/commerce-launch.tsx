@@ -236,6 +236,9 @@ export default function CommerceLaunch() {
           <nav aria-label="Footer">
             <Link href="/login">Log in</Link>
             <a href="#trust">Trust & control</a>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/data-deletion">Data deletion</Link>
           </nav>
         </footer>
       </div>

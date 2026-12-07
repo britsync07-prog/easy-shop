@@ -17,3 +17,6 @@ playwright-report/
 
 # local browser cache
 .playwright-browsers/
+
+# generated Graphify AST cache
+graphify-out/cache/ast/
