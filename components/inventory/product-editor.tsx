@@ -71,7 +71,13 @@ export function ProductEditor({
   const [section, setSection] = useState(0);
   const [imagesList, setImagesList] = useState<string[]>(() => {
     const initial = product?.images ?? [];
-    return [initial[0] || "", initial[1] || "", initial[2] || "", initial[3] || "", initial[4] || ""];
+    return [
+      initial[0] || "",
+      initial[1] || "",
+      initial[2] || "",
+      initial[3] || "",
+      initial[4] || "",
+    ];
   });
   const [slotModes, setSlotModes] = useState<("upload" | "url")[]>(() => {
     const initial = product?.images ?? [];
@@ -134,7 +140,10 @@ export function ProductEditor({
   }
 
   function handleFileUpload(slotIndex: number, file: File) {
-    if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size > 8 * 1024 * 1024) {
+    if (
+      !/^image\/(png|jpeg|webp)$/i.test(file.type) ||
+      file.size > 8 * 1024 * 1024
+    ) {
       setGeneralError("Choose a PNG, JPG or WEBP image smaller than 8 MB.");
       return;
     }
@@ -471,7 +480,12 @@ export function ProductEditor({
                   <div className="product-media-intro">
                     <h4 className="product-media-heading">Product Images</h4>
                     <p className="field-hint">
-                      Add up to 5 images. Image 1 is <strong>mandatory</strong> and serves as the primary storefront image. Add front, back, side or detail photos to make image matching more reliable. Only <strong>Upload File</strong> photos are locally indexed for customer image matching; pasted URLs are display-only.
+                      Add up to 5 images. Image 1 is <strong>mandatory</strong>{" "}
+                      and serves as the primary storefront image. Add front,
+                      back, side or detail photos to make image matching more
+                      reliable. Only <strong>Upload File</strong> photos are
+                      locally indexed for customer image matching; pasted URLs
+                      are display-only.
                     </p>
                   </div>
 
@@ -488,8 +502,11 @@ export function ProductEditor({
                       const val = imagesList[slotIdx] || "";
                       const mode = slotModes[slotIdx] || "upload";
                       const slotError =
-                        fieldErrors[`field-product-image-${slotIdx}`]?.message ||
-                        (isRequired && !val.trim() && fieldErrors["images"]?.message);
+                        fieldErrors[`field-product-image-${slotIdx}`]
+                          ?.message ||
+                        (isRequired &&
+                          !val.trim() &&
+                          fieldErrors["images"]?.message);
 
                       return (
                         <div
@@ -502,16 +519,25 @@ export function ProductEditor({
                                 {slotIdx + 1}
                               </span>
                               <strong className="slot-title">
-                                {isRequired ? "Main Image" : `Additional Image ${slotIdx + 1}`}
+                                {isRequired
+                                  ? "Main Image"
+                                  : `Additional Image ${slotIdx + 1}`}
                               </strong>
                               {isRequired ? (
-                                <span className="slot-required-pill">Required</span>
+                                <span className="slot-required-pill">
+                                  Required
+                                </span>
                               ) : (
-                                <span className="slot-optional-pill">Optional</span>
+                                <span className="slot-optional-pill">
+                                  Optional
+                                </span>
                               )}
                             </div>
 
-                            <div className="slot-mode-selector" role="radiogroup">
+                            <div
+                              className="slot-mode-selector"
+                              role="radiogroup"
+                            >
                               <button
                                 type="button"
                                 role="radio"
@@ -557,7 +583,8 @@ export function ProductEditor({
                                           style={{ display: "none" }}
                                           onChange={(e) => {
                                             const file = e.target.files?.[0];
-                                            if (file) handleFileUpload(slotIdx, file);
+                                            if (file)
+                                              handleFileUpload(slotIdx, file);
                                           }}
                                         />
                                       </label>
@@ -596,7 +623,8 @@ export function ProductEditor({
                                         : `Upload image ${slotIdx + 1}`}
                                     </span>
                                     <span className="slot-dropzone-hint">
-                                      Click to choose file from device (PNG, JPG, WEBP)
+                                      Click to choose file from device (PNG,
+                                      JPG, WEBP)
                                     </span>
                                   </div>
                                 </label>
@@ -632,8 +660,9 @@ export function ProductEditor({
                                       alt={`Slot ${slotIdx + 1} Preview`}
                                       className="slot-url-preview-thumb"
                                       onError={(e) => {
-                                        (e.target as HTMLElement).style.display =
-                                          "none";
+                                        (
+                                          e.target as HTMLElement
+                                        ).style.display = "none";
                                       }}
                                     />
                                     <span className="slot-url-preview-note">

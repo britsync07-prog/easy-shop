@@ -36,6 +36,8 @@ The compose file publishes the frontend on port 3000 and keeps the backend loopb
 
 Before the deploy, run `npm --prefix backend run preflight:production` with the real production environment loaded. It validates required server-side values and HTTPS URLs, but does not replace live provider/webhook verification.
 
+For VPS releases, use [`deploy/release-easy-shop.sh`](deploy/release-easy-shop.sh). It only manages this Compose project, runs the production preflight, waits for both health checks, and stops before traffic is changed when a check fails. Set `EASY_SHOP_FRONTEND_PORT` to the loopback port used by Nginx (for example, `3300`). Do not use an untracked Compose override for production.
+
 ## Structure
 
 ```text

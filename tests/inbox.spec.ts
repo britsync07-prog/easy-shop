@@ -175,7 +175,9 @@ test("Real live inbox workflow: customer inquiry -> context retrieval -> draft -
 
   // Verify Zero-fabrication customer card
   await expect(page.getByText("Verified Customer Facts")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Rashid Karim" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Rashid Karim" }),
+  ).toBeVisible();
   await expect(page.getByText("+8801812345678")).toBeVisible();
 
   // Trigger AI Draft Generation

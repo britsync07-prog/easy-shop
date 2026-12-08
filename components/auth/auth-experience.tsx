@@ -106,7 +106,14 @@ export default function AuthExperience({
     setBusy(true);
     try {
       const response = await (register
-        ? service.register({ name, email, password, ...(searchParams.get("invite") ? { inviteToken: searchParams.get("invite")! } : {}) })
+        ? service.register({
+            name,
+            email,
+            password,
+            ...(searchParams.get("invite")
+              ? { inviteToken: searchParams.get("invite")! }
+              : {}),
+          })
         : service.login({ email, password }));
       setResult(response);
       if (response.ok) {
@@ -348,11 +355,7 @@ export default function AuthExperience({
   ) {
     return (
       <div className="auth-field">
-        {extraHeader ? (
-          extraHeader
-        ) : (
-          <label htmlFor={id}>{label}</label>
-        )}
+        {extraHeader ? extraHeader : <label htmlFor={id}>{label}</label>}
         <div className="auth-input-wrap">
           <input
             id={id}
@@ -480,8 +483,8 @@ export default function AuthExperience({
                   <p>
                     Verification code delivery.
                     <span>
-                      Codes are valid for 10 minutes. A resend option is available
-                      after 1 minute.
+                      Codes are valid for 10 minutes. A resend option is
+                      available after 1 minute.
                     </span>
                   </p>
                 </div>
@@ -597,9 +600,7 @@ export default function AuthExperience({
                         disabled={busy}
                         required
                         aria-invalid={!!errors.otp}
-                        aria-describedby={
-                          errors.otp ? "otp-error" : undefined
-                        }
+                        aria-describedby={errors.otp ? "otp-error" : undefined}
                       />
                     </div>
                     {errors.otp && (
@@ -743,9 +744,7 @@ export default function AuthExperience({
                     type="submit"
                     disabled={busy}
                   >
-                    {busy
-                      ? "Updating password…"
-                      : "Update password & sign in"}
+                    {busy ? "Updating password…" : "Update password & sign in"}
                     {!busy && <ArrowUpRight size={17} />}
                   </button>
                 </form>
@@ -781,8 +780,6 @@ export default function AuthExperience({
                     </span>
                   </p>
                 </div>
-
-
 
                 <form noValidate onSubmit={submit} aria-busy={busy}>
                   {register && field("name", "Your name", "text", "name")}
@@ -856,9 +853,7 @@ export default function AuthExperience({
                 </form>
 
                 <p className="auth-switch">
-                  {register
-                    ? "Already have an account?"
-                    : "New to Easy Shop?"}{" "}
+                  {register ? "Already have an account?" : "New to Easy Shop?"}{" "}
                   <Link href={register ? "/login" : "/register"}>
                     {register ? "Log in" : "Get started"}
                   </Link>

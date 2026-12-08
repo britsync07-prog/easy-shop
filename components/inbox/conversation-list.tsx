@@ -120,7 +120,9 @@ export function ConversationList({
                 <div className="inbox-item-content">
                   <div className="inbox-item-top">
                     <span className="inbox-item-name">
-                      {conv.customerName ?? channelLabels[conv.channel] ?? conv.channel}
+                      {conv.customerName ??
+                        channelLabels[conv.channel] ??
+                        conv.channel}
                     </span>
                     <span className="inbox-item-time">{timeAgo}</span>
                   </div>

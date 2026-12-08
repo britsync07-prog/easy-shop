@@ -1056,7 +1056,8 @@ export default function StorefrontExperience({
                               productName={p.name}
                               price={formatMoney(p.price, store.shop.currency)}
                               path={
-                                productPath(subdomain, p) || storefrontUrl(subdomain)
+                                productPath(subdomain, p) ||
+                                storefrontUrl(subdomain)
                               }
                               themeId={theme.id}
                             />

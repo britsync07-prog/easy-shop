@@ -109,12 +109,16 @@ function OrderList({ shopId }: { shopId: string | null }) {
         orderId: bookingOrder.id,
         provider: bookingProvider,
         fee,
-        ...(bookingTrackingId.trim() ? { trackingId: bookingTrackingId.trim() } : {}),
+        ...(bookingTrackingId.trim()
+          ? { trackingId: bookingTrackingId.trim() }
+          : {}),
       });
       setBookingOrder(null);
       setReload((n) => n + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not book this courier.");
+      setError(
+        cause instanceof Error ? cause.message : "Could not book this courier.",
+      );
     } finally {
       setBusy("");
     }
@@ -126,11 +130,11 @@ function OrderList({ shopId }: { shopId: string | null }) {
           ? "Cancel this order? Reserved stock will be released."
           : status === "returned"
             ? "Mark this shipment returned? Reserved stock will be released."
-          : status === "delivered"
-            ? "Confirm this order was delivered? Stock will be recorded as sold and the buyer can leave verified reviews."
-            : status === "confirmed"
-              ? "Confirm delivery availability, buyer details and payment arrangements before accepting this order. Stock will be reserved."
-              : `Mark this order ${status}?`,
+            : status === "delivered"
+              ? "Confirm this order was delivered? Stock will be recorded as sold and the buyer can leave verified reviews."
+              : status === "confirmed"
+                ? "Confirm delivery availability, buyer details and payment arrangements before accepting this order. Stock will be reserved."
+                : `Mark this order ${status}?`,
       )
     )
       return;
@@ -189,100 +193,149 @@ function OrderList({ shopId }: { shopId: string | null }) {
             orders
               ?.filter((o) => filter === "all" || o.status === filter)
               .map((o) => {
-                const shipment = shipments.find((item) => item.orderId === o.id);
-                return <article key={o.id} className="seller-order">
-                  <div className="seller-order-heading">
-                    <div>
-                      <strong>{o.buyer.name}</strong>
-                      <span>{labels[o.status]}</span>
+                const shipment = shipments.find(
+                  (item) => item.orderId === o.id,
+                );
+                return (
+                  <article key={o.id} className="seller-order">
+                    <div className="seller-order-heading">
+                      <div>
+                        <strong>{o.buyer.name}</strong>
+                        <span>{labels[o.status]}</span>
+                      </div>
+                      <strong>{formatMoney(o.total, o.currency)}</strong>
                     </div>
-                    <strong>{formatMoney(o.total, o.currency)}</strong>
-                  </div>
-                  <p className="seller-order-reference">{o.id}</p>
-                  {o.risk && o.risk.level !== "low" && <p role="status">Risk review: {o.risk.level} ({o.risk.score}/100) · {o.risk.reasons.join(" ")}</p>}
-                  <div className="seller-order-columns">
-                    <div>
-                      <h2>Items</h2>
-                      {o.items.map((i, n) => (
-                        <p key={n}>
-                          {i.name} · {i.variantTitle} × {i.quantity}
+                    <p className="seller-order-reference">{o.id}</p>
+                    {o.risk && o.risk.level !== "low" && (
+                      <p role="status">
+                        Risk review: {o.risk.level} ({o.risk.score}/100) ·{" "}
+                        {o.risk.reasons.join(" ")}
+                      </p>
+                    )}
+                    <div className="seller-order-columns">
+                      <div>
+                        <h2>Items</h2>
+                        {o.items.map((i, n) => (
+                          <p key={n}>
+                            {i.name} · {i.variantTitle} × {i.quantity}
+                          </p>
+                        ))}
+                      </div>
+                      <div>
+                        <h2>Delivery details</h2>
+                        <p>
+                          {o.buyer.phone}
+                          <br />
+                          {o.buyer.address}
+                          <br />
+                          {o.buyer.city}
                         </p>
+                      </div>
+                    </div>
+                    <details>
+                      <summary>Status history</summary>
+                      <ol>
+                        {o.timeline.map((t, i) => (
+                          <li key={i}>
+                            {labels[t.status]} ·{" "}
+                            {new Date(t.at).toLocaleString()}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                    {shipment ? (
+                      <p role="status">
+                        Courier: {shipment.provider} · {shipment.status}
+                        {shipment.trackingId
+                          ? ` · Tracking ${shipment.trackingId}`
+                          : ""}
+                      </p>
+                    ) : o.status === "packed" ? (
+                      couriers.length ? (
+                        <Button
+                          disabled={Boolean(busy)}
+                          onClick={() => openBooking(o)}
+                        >
+                          Book courier
+                        </Button>
+                      ) : (
+                        <p>
+                          Connect a courier in{" "}
+                          <Link href="/delivery">Delivery</Link> before booking
+                          this order.
+                        </p>
+                      )
+                    ) : null}
+                    {bookingOrder?.id === o.id && (
+                      <form
+                        className="seller-commerce-filter"
+                        onSubmit={bookCourier}
+                      >
+                        <label>
+                          Courier
+                          <select
+                            value={bookingProvider}
+                            onChange={(event) =>
+                              setBookingProvider(event.target.value)
+                            }
+                          >
+                            {couriers.map((courier) => (
+                              <option key={courier.id} value={courier.provider}>
+                                {courier.provider} · {courier.serviceType}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Courier fee
+                          <input
+                            inputMode="decimal"
+                            min="0"
+                            required
+                            value={bookingFee}
+                            onChange={(event) =>
+                              setBookingFee(event.target.value)
+                            }
+                          />
+                        </label>
+                        <label>
+                          Tracking ID
+                          <input
+                            value={bookingTrackingId}
+                            onChange={(event) =>
+                              setBookingTrackingId(event.target.value)
+                            }
+                            placeholder="Optional for API queue"
+                          />
+                        </label>
+                        <Button type="submit" loading={busy === o.id}>
+                          Create booking
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={Boolean(busy)}
+                          onClick={() => setBookingOrder(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </form>
+                    )}
+                    <div className="seller-order-actions">
+                      {next[o.status]?.map((s) => (
+                        <Button
+                          key={s}
+                          variant={s === "cancelled" ? "secondary" : "primary"}
+                          disabled={Boolean(busy)}
+                          loading={busy === o.id && s !== "cancelled"}
+                          onClick={() => void update(o, s)}
+                        >
+                          {s === "cancelled" ? "Cancel order" : `Mark ${s}`}
+                        </Button>
                       ))}
                     </div>
-                    <div>
-                      <h2>Delivery details</h2>
-                      <p>
-                        {o.buyer.phone}
-                        <br />
-                        {o.buyer.address}
-                        <br />
-                        {o.buyer.city}
-                      </p>
-                    </div>
-                  </div>
-                  <details>
-                    <summary>Status history</summary>
-                    <ol>
-                      {o.timeline.map((t, i) => (
-                        <li key={i}>
-                          {labels[t.status]} · {new Date(t.at).toLocaleString()}
-                        </li>
-                      ))}
-                    </ol>
-                  </details>
-                  {shipment ? (
-                    <p role="status">
-                      Courier: {shipment.provider} · {shipment.status}
-                      {shipment.trackingId ? ` · Tracking ${shipment.trackingId}` : ""}
-                    </p>
-                  ) : o.status === "packed" ? (
-                    couriers.length ? (
-                      <Button
-                        disabled={Boolean(busy)}
-                        onClick={() => openBooking(o)}
-                      >
-                        Book courier
-                      </Button>
-                    ) : (
-                      <p>
-                        Connect a courier in <Link href="/delivery">Delivery</Link> before booking this order.
-                      </p>
-                    )
-                  ) : null}
-                  {bookingOrder?.id === o.id && (
-                    <form className="seller-commerce-filter" onSubmit={bookCourier}>
-                      <label>
-                        Courier
-                        <select value={bookingProvider} onChange={(event) => setBookingProvider(event.target.value)}>
-                          {couriers.map((courier) => <option key={courier.id} value={courier.provider}>{courier.provider} · {courier.serviceType}</option>)}
-                        </select>
-                      </label>
-                      <label>
-                        Courier fee
-                        <input inputMode="decimal" min="0" required value={bookingFee} onChange={(event) => setBookingFee(event.target.value)} />
-                      </label>
-                      <label>
-                        Tracking ID
-                        <input value={bookingTrackingId} onChange={(event) => setBookingTrackingId(event.target.value)} placeholder="Optional for API queue" />
-                      </label>
-                      <Button type="submit" loading={busy === o.id}>Create booking</Button>
-                      <Button type="button" variant="secondary" disabled={Boolean(busy)} onClick={() => setBookingOrder(null)}>Cancel</Button>
-                    </form>
-                  )}
-                  <div className="seller-order-actions">
-                    {next[o.status]?.map((s) => (
-                      <Button
-                        key={s}
-                        variant={s === "cancelled" ? "secondary" : "primary"}
-                        disabled={Boolean(busy)}
-                        loading={busy === o.id && s !== "cancelled"}
-                        onClick={() => void update(o, s)}
-                      >
-                        {s === "cancelled" ? "Cancel order" : `Mark ${s}`}
-                      </Button>
-                    ))}
-                  </div>
-                </article>
+                  </article>
+                );
               })
           )}
           {orders?.length === 0 && (
@@ -297,7 +350,8 @@ function OrderList({ shopId }: { shopId: string | null }) {
           )}
           <p className="seller-commerce-note">
             Latest 100 orders. Confirming reserves stock; delivery records the
-            sale and queues a delivered-order conversion when ads tracking is enabled.
+            sale and queues a delivered-order conversion when ads tracking is
+            enabled.
           </p>
         </>
       )}

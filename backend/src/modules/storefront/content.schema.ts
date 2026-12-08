@@ -86,7 +86,23 @@ export const storefrontContentSchema = z
           ]),
       })
       .strict()
-      .default({}),
+      .default({
+        themeId: "",
+        accent: "theme",
+        fontSet: "theme",
+        sections: [
+          "hero",
+          "categories",
+          "featured",
+          "catalog",
+          "about",
+          "reviews",
+          "policies",
+          "contact",
+          "tracking",
+          "footer",
+        ],
+      }),
     announcement: text(140),
     headline: text(100),
     description: text(500),

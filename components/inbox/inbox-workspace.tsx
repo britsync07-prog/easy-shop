@@ -420,7 +420,21 @@ export function InboxWorkspace() {
       )}
 
       <nav className="inbox-mobile-panels" aria-label="Inbox view">
-        {[["list", "Conversations"], ["thread", "Messages"], ["draft", "AI review"]].map(([value, label]) => <Button key={value} variant={panel === value ? "primary" : "secondary"} aria-pressed={panel === value} disabled={value !== "list" && !selectedId} onClick={() => setPanel(value)}>{label}</Button>)}
+        {[
+          ["list", "Conversations"],
+          ["thread", "Messages"],
+          ["draft", "AI review"],
+        ].map(([value, label]) => (
+          <Button
+            key={value}
+            variant={panel === value ? "primary" : "secondary"}
+            aria-pressed={panel === value}
+            disabled={value !== "list" && !selectedId}
+            onClick={() => setPanel(value)}
+          >
+            {label}
+          </Button>
+        ))}
       </nav>
       {/* 3-Column Desktop Layout */}
       <div className="inbox-layout">
@@ -428,7 +442,10 @@ export function InboxWorkspace() {
         <ConversationList
           conversations={conversations}
           selectedId={selectedId}
-          onSelect={(id) => { setSelectedId(id); setPanel("thread"); }}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setPanel("thread");
+          }}
           search={search}
           onSearchChange={setSearch}
           channelFilter={channelFilter}

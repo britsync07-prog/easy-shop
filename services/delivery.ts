@@ -18,7 +18,12 @@ export type Shipment = {
   fee: number;
   codAmount: number;
   status: string;
-  events: Array<{ status: string; at: string; location?: string; reason?: string }>;
+  events: Array<{
+    status: string;
+    at: string;
+    location?: string;
+    reason?: string;
+  }>;
 };
 
 export const deliveryService = {
@@ -28,19 +33,31 @@ export const deliveryService = {
     shopId: string,
     account: Omit<CourierAccount, "id" | "status">,
   ) =>
-    apiRequest<{ account: CourierAccount; webhookSecret?: string }>(`${base(shopId)}/accounts`, {
-      method: "POST",
-      body: account,
-    }),
+    apiRequest<{ account: CourierAccount; webhookSecret?: string }>(
+      `${base(shopId)}/accounts`,
+      {
+        method: "POST",
+        body: account,
+      },
+    ),
   rotateWebhookSecret: (shopId: string, provider: string) =>
-    apiRequest<{ webhookSecret: string }>(`${base(shopId)}/accounts/${encodeURIComponent(provider)}/webhook-secret`, {
-      method: "POST",
-    }),
+    apiRequest<{ webhookSecret: string }>(
+      `${base(shopId)}/accounts/${encodeURIComponent(provider)}/webhook-secret`,
+      {
+        method: "POST",
+      },
+    ),
   shipments: (shopId: string) =>
     apiRequest<{ shipments: Shipment[] }>(`${base(shopId)}/shipments`),
   book: (
     shopId: string,
-    input: { orderId: string; provider: string; trackingId?: string; fee: number; pickupDate?: string },
+    input: {
+      orderId: string;
+      provider: string;
+      trackingId?: string;
+      fee: number;
+      pickupDate?: string;
+    },
   ) =>
     apiRequest<{ shipment: Shipment }>(`${base(shopId)}/shipments`, {
       method: "POST",

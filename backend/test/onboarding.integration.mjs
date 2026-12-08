@@ -95,20 +95,38 @@ try {
   assert.equal(duplicate.code, "SUBDOMAIN_TAKEN");
   state = await call("PATCH", `${prefix}/shop`, {
     displayName: "Updated Store",
-    policyDefaults: { deliveryCharge: 80 },
+    supportEmail: "support@migration.example.test",
+    policyDefaults: {
+      deliveryCharge: 80,
+      deliveryArea: "Dhaka city",
+      deliveryEstimate: "2 to 3 business days",
+      returnPolicy: "Returns are accepted within seven days.",
+    },
   });
   assert.equal(state.shop.displayName, "Updated Store");
   assert.equal(state.shop.policyDefaults.codAllowed, true);
   await call(
     "POST",
     `${prefix}/products`,
-    { name: "Black Panjabi", price: 1200, stock: 10 },
+    {
+      name: "Black Panjabi",
+      price: 1200,
+      stock: 10,
+      imageUrl: "https://images.example.test/black-panjabi.webp",
+      description: "A comfortable black panjabi for everyday wear.",
+    },
     201,
   );
   await call(
     "POST",
     `${prefix}/products`,
-    { name: "Black Panjabi", price: 1200, stock: 10 },
+    {
+      name: "Black Panjabi",
+      price: 1200,
+      stock: 10,
+      imageUrl: "https://images.example.test/black-panjabi.webp",
+      description: "A comfortable black panjabi for everyday wear.",
+    },
     409,
   );
   await call(
@@ -127,7 +145,7 @@ try {
   state = await call("POST", `${prefix}/template`, {
     templateId: templates.templates[0].id,
   });
-  assert.equal(state.launchChecklist.hasTemplate, true);
+  assert.equal(state.shop.selectedTemplateId, templates.templates[0].id);
   state = await call("POST", `${prefix}/launch`);
   assert.equal(state.shop.status, "launched");
   const front = await call("GET", "/api/v1/storefront/migration-store");
@@ -150,7 +168,13 @@ try {
   await call(
     "POST",
     `${prefix}/products`,
-    { name: "Locked", price: 10, stock: 1 },
+    {
+      name: "Locked product",
+      price: 10,
+      stock: 1,
+      imageUrl: "https://images.example.test/locked-product.webp",
+      description: "This request checks the launched-shop product lock.",
+    },
     409,
   );
   await call(
@@ -183,11 +207,8 @@ try {
   await call("POST", `/api/v1/onboarding/${second.shop.id}/template`, {
     templateId: templates.templates[0].id,
   });
-  await call("POST", `/api/v1/onboarding/${second.shop.id}/launch`);
-  assert.equal(
-    (await call("GET", "/api/v1/storefront/second-store")).products.length,
-    0,
-  );
+  await call("POST", `/api/v1/onboarding/${second.shop.id}/launch`, undefined, 409);
+  await call("GET", "/api/v1/storefront/second-store", undefined, 404);
   const concurrent = await Promise.all(
     [1, 2].map(() =>
       request("POST", "/api/v1/onboarding/start", {

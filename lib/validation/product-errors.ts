@@ -688,10 +688,12 @@ export function validateOnboardingFirstProduct(
 
   const trimmedDescription = String(description || "").trim();
   if (trimmedDescription.length < 10) {
-    errors.productDescription = "Describe the product in at least 10 characters.";
+    errors.productDescription =
+      "Describe the product in at least 10 characters.";
     firstField = firstField ?? "productDescription";
   } else if (trimmedDescription.length > 5000) {
-    errors.productDescription = "Product description cannot exceed 5,000 characters.";
+    errors.productDescription =
+      "Product description cannot exceed 5,000 characters.";
     firstField = firstField ?? "productDescription";
   }
 

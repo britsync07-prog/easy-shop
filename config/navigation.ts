@@ -193,7 +193,4 @@ export type ModuleSlug = (typeof navigation)[number]["slug"];
 
 // Preserve route definitions while limiting discovery to the current release.
 export const releaseNavigation: ReadonlyArray<(typeof navigation)[number]> =
-  navigation.filter(
-    (item) =>
-      commerceUi.orders || item.slug !== "orders",
-  );
+  navigation.filter((item) => commerceUi.orders || item.slug !== "orders");

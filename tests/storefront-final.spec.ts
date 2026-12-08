@@ -15,11 +15,15 @@ test.describe("Three Final Corrections Verification", () => {
 
     // 1. Register
     await page.goto("/register");
-    await page.getByLabel("Your name", { exact: true }).fill("Storefront Seller");
+    await page
+      .getByLabel("Your name", { exact: true })
+      .fill("Storefront Seller");
     await page.getByLabel("Email address", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByLabel("Confirm password", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Create account", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/onboarding/, { timeout: 60000 });
 
     // 2. Verify Seller with No Store on Dashboard
@@ -42,7 +46,9 @@ test.describe("Three Final Corrections Verification", () => {
     // View Store button is disabled with explanation
     const disabledWrapper = unsetupHub.locator(".view-store-disabled-wrapper");
     await expect(disabledWrapper).toBeVisible();
-    const disabledBtn = disabledWrapper.locator(".focus-storefront-btn-disabled");
+    const disabledBtn = disabledWrapper.locator(
+      ".focus-storefront-btn-disabled",
+    );
     await expect(disabledBtn).toBeDisabled();
 
     // Focus or hover reveals the tooltip hint: "Please set up your store first."
@@ -59,11 +65,17 @@ test.describe("Three Final Corrections Verification", () => {
 
     // 3. Complete Store Onboarding
     // Step 0: Identity
-    await page.getByLabel("Shop name", { exact: true }).fill("Artisan Clothier");
+    await page
+      .getByLabel("Shop name", { exact: true })
+      .fill("Artisan Clothier");
     await page.getByLabel("Shop address", { exact: true }).fill(shopAddress);
-    await page.getByRole("button", { name: "Check address availability" }).click();
+    await page
+      .getByRole("button", { name: "Check address availability" })
+      .click();
     await expect(page.getByRole("status")).toContainText("available");
-    await page.getByRole("button", { name: "Create shop", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Create shop", exact: true })
+      .click();
 
     // Step 1: Policies
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -76,7 +88,9 @@ test.describe("Three Final Corrections Verification", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Give your shop a first product.",
     );
-    await page.getByLabel("Product name", { exact: true }).fill("Everyday Leather Tote");
+    await page
+      .getByLabel("Product name", { exact: true })
+      .fill("Everyday Leather Tote");
     await page.getByLabel(/Price/).fill("1200");
     await page.getByLabel("Opening stock").fill("18");
     await page.getByRole("button", { name: "Save & continue" }).click();
@@ -127,7 +141,9 @@ test.describe("Three Final Corrections Verification", () => {
     // Storefront Hub in focus overview
     const hub = page.locator(".focus-storefront");
     await expect(hub).toBeVisible();
-    await expect(hub.locator(".focus-shop-name")).toHaveText("Artisan Clothier");
+    await expect(hub.locator(".focus-shop-name")).toHaveText(
+      "Artisan Clothier",
+    );
 
     // Status is Live with live dot
     const statusBadge = hub.locator(".store-status-badge");
@@ -158,7 +174,9 @@ test.describe("Three Final Corrections Verification", () => {
     // Header
     const buyerHeader = page.locator(".buyer-header");
     await expect(buyerHeader).toBeVisible();
-    await expect(buyerHeader.locator(".buyer-brand-title")).toHaveText("Artisan Clothier");
+    await expect(buyerHeader.locator(".buyer-brand-title")).toHaveText(
+      "Artisan Clothier",
+    );
     await expect(page.getByLabel("Search products in store")).toBeVisible();
     const bagBtn = page.locator(".buyer-bag-btn");
     await expect(bagBtn).toBeVisible();
@@ -167,7 +185,9 @@ test.describe("Three Final Corrections Verification", () => {
     // Store Hero
     const buyerHero = page.locator(".buyer-hero");
     await expect(buyerHero).toBeVisible();
-    await expect(buyerHero.locator(".buyer-hero-brand h1")).toHaveText("Artisan Clothier");
+    await expect(buyerHero.locator(".buyer-hero-brand h1")).toHaveText(
+      "Artisan Clothier",
+    );
     await expect(buyerHero).toContainText("1 curated item");
 
     // Adaptive catalog: Exactly 1 product -> Luxury spotlight card
@@ -176,8 +196,12 @@ test.describe("Three Final Corrections Verification", () => {
     await expect(spotlightCard.locator(".buyer-spotlight-name")).toHaveText(
       "Everyday Leather Tote",
     );
-    await expect(spotlightCard.locator(".buyer-spotlight-price")).toContainText("1,200");
-    await expect(spotlightCard.locator(".buyer-stock-pill")).toContainText("18 available");
+    await expect(spotlightCard.locator(".buyer-spotlight-price")).toContainText(
+      "1,200",
+    );
+    await expect(spotlightCard.locator(".buyer-stock-pill")).toContainText(
+      "18 available",
+    );
 
     // Store Policies strip
     const policiesStrip = page.locator(".buyer-policies-strip");
@@ -187,7 +211,9 @@ test.describe("Three Final Corrections Verification", () => {
     // Footer
     const buyerFooter = page.locator(".buyer-footer");
     await expect(buyerFooter).toBeVisible();
-    await expect(buyerFooter.locator(".buyer-footer-name")).toHaveText("Artisan Clothier");
+    await expect(buyerFooter.locator(".buyer-footer-name")).toHaveText(
+      "Artisan Clothier",
+    );
     await expect(buyerFooter).toContainText("Powered by Easy-Shop");
 
     // Storefront Chat launcher
@@ -207,7 +233,10 @@ test.describe("Three Final Corrections Verification", () => {
         const root = document.documentElement;
         return root.scrollWidth > root.clientWidth + 1;
       });
-      expect(hasOverflow, `Horizontal overflow detected on storefront at ${width}px`).toBe(false);
+      expect(
+        hasOverflow,
+        `Horizontal overflow detected on storefront at ${width}px`,
+      ).toBe(false);
     }
 
     // Reset viewport back to desktop for detail flow
@@ -226,7 +255,9 @@ test.describe("Three Final Corrections Verification", () => {
     await expect(detailContainer.locator(".buyer-detail-title")).toHaveText(
       "Everyday Leather Tote",
     );
-    await expect(detailContainer.locator(".buyer-detail-price")).toContainText("1,200");
+    await expect(detailContainer.locator(".buyer-detail-price")).toContainText(
+      "1,200",
+    );
     await expect(detailContainer.locator(".buyer-detail-stock")).toContainText(
       "18",
     );
@@ -234,7 +265,9 @@ test.describe("Three Final Corrections Verification", () => {
     // Quantity selector: increase quantity
     const qtyDisplay = detailContainer.locator(".buyer-qty-display");
     await expect(qtyDisplay).toHaveText("1");
-    const plusBtn = detailContainer.getByRole("button", { name: "Increase quantity" });
+    const plusBtn = detailContainer.getByRole("button", {
+      name: "Increase quantity",
+    });
     await plusBtn.click();
     await expect(qtyDisplay).toHaveText("2");
 
@@ -244,7 +277,9 @@ test.describe("Three Final Corrections Verification", () => {
 
     // Feedback in toast and bag badge
     await expect(page.locator(".buyer-toast")).toBeVisible();
-    await expect(page.locator(".buyer-toast")).toContainText("Everyday Leather Tote");
+    await expect(page.locator(".buyer-toast")).toContainText(
+      "Everyday Leather Tote",
+    );
     await expect(bagBtn.locator(".buyer-bag-badge")).toHaveText("2");
 
     // Cart Drawer opens automatically upon adding to bag
@@ -253,7 +288,9 @@ test.describe("Three Final Corrections Verification", () => {
     await expect(cartDrawer.locator(".buyer-cart-item-title")).toHaveText(
       "Everyday Leather Tote",
     );
-    await expect(cartDrawer.locator(".buyer-cart-subtotal-val")).toContainText("2,400");
+    await expect(cartDrawer.locator(".buyer-cart-subtotal-val")).toContainText(
+      "2,400",
+    );
 
     // Close drawer
     await cartDrawer.locator(".buyer-cart-close-btn").click();
@@ -278,7 +315,9 @@ test.describe("Three Final Corrections Verification", () => {
     // Verify simplified live product environment
     const envStage = closingSection.locator(".closing-env-stage");
     await expect(envStage).toBeVisible();
-    await expect(envStage.locator(".closing-env-live-badge")).toContainText("Storefront Live");
+    await expect(envStage.locator(".closing-env-live-badge")).toContainText(
+      "Storefront Live",
+    );
     await expect(envStage.locator(".closing-env-url")).toHaveText(
       "easy-shop.app/store/sunday-studio",
     );
@@ -287,12 +326,20 @@ test.describe("Three Final Corrections Verification", () => {
     );
 
     // Grounded product facts
-    await expect(envStage.locator(".closing-product-name")).toHaveText("Everyday tote");
-    await expect(envStage.locator(".closing-product-price")).toHaveText("৳ 850");
-    await expect(envStage.locator(".closing-product-stock")).toHaveText("24 in stock");
+    await expect(envStage.locator(".closing-product-name")).toHaveText(
+      "Everyday tote",
+    );
+    await expect(envStage.locator(".closing-product-price")).toHaveText(
+      "৳ 850",
+    );
+    await expect(envStage.locator(".closing-product-stock")).toHaveText(
+      "24 in stock",
+    );
 
     // Connected conversation and supervised reply
-    await expect(envStage.locator(".closing-msg-author strong")).toHaveText("Nadia Ahmed");
+    await expect(envStage.locator(".closing-msg-author strong")).toHaveText(
+      "Nadia Ahmed",
+    );
     await expect(envStage.locator(".closing-verified-reply")).toBeVisible();
     await expect(envStage.locator(".closing-verified-tag")).toContainText(
       "Verified against live catalog",
@@ -321,6 +368,8 @@ test.describe("Three Final Corrections Verification", () => {
     await expect(secondaryCta).toHaveAttribute("href", "/login");
 
     // Closing wordmark
-    await expect(closingSection.locator(".closing-wordmark")).toHaveText("easy shop.");
+    await expect(closingSection.locator(".closing-wordmark")).toHaveText(
+      "easy shop.",
+    );
   });
 });

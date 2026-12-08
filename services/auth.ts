@@ -83,7 +83,9 @@ async function forgotPasswordRequest(
   }
 }
 
-async function verifyOtpRequest(input: VerifyOtpInput): Promise<VerifyOtpResult> {
+async function verifyOtpRequest(
+  input: VerifyOtpInput,
+): Promise<VerifyOtpResult> {
   try {
     const response = await fetch("/api/commerce/auth/verify-otp", {
       method: "POST",

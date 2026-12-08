@@ -42,6 +42,9 @@ import { OnboardingError } from "./modules/onboarding/onboarding.service.js";
 
 export async function buildApp() {
   const app = Fastify({
+    // The backend is loopback-only and receives requests through the Next.js
+    // BFF. Nginx replaces X-Forwarded-For with the connecting client address.
+    trustProxy: true,
     logger: {
       level: config.logLevel,
       redact: [

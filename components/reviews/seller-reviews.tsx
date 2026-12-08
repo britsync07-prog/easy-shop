@@ -268,7 +268,7 @@ function Reviews({ shopId }: { shopId: string | null }) {
                   {shop?.status === "launched" ? (
                     <Link
                       className="button button-primary"
-                  href={`${storefrontUrl(shop.subdomain)}#store-reviews`}
+                      href={`${storefrontUrl(shop.subdomain)}#store-reviews`}
                       target="_blank"
                     >
                       View your review section <ArrowUpRight size={16} />

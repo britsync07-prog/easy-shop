@@ -113,8 +113,18 @@ export function StorefrontChat({
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || !ready || (!text.trim() && !imageDataUrl) || name.trim().length < 2) return;
-    const submission = { name: name.trim(), text: text.trim(), ...(imageDataUrl ? { imageDataUrl } : {}) };
+    if (
+      busy ||
+      !ready ||
+      (!text.trim() && !imageDataUrl) ||
+      name.trim().length < 2
+    )
+      return;
+    const submission = {
+      name: name.trim(),
+      text: text.trim(),
+      ...(imageDataUrl ? { imageDataUrl } : {}),
+    };
 
     // Remember name for future messages
     if (typeof window !== "undefined") {
@@ -163,7 +173,10 @@ export function StorefrontChat({
 
   function selectImage(file?: File) {
     if (!file) return;
-    if (!/image\/(png|jpeg|webp)/.test(file.type) || file.size > 5 * 1024 * 1024) {
+    if (
+      !/image\/(png|jpeg|webp)/.test(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
       setError("Choose a PNG, JPEG or WebP image under 5 MB.");
       return;
     }
@@ -319,7 +332,15 @@ export function StorefrontChat({
                 {imageName && (
                   <span className="store-chat-image-ready">
                     {imageName}
-                    <button type="button" aria-label="Remove selected image" onClick={() => { setImageDataUrl(""); setImageName(""); }} disabled={busy}>
+                    <button
+                      type="button"
+                      aria-label="Remove selected image"
+                      onClick={() => {
+                        setImageDataUrl("");
+                        setImageName("");
+                      }}
+                      disabled={busy}
+                    >
                       <X size={14} />
                     </button>
                   </span>
@@ -330,7 +351,11 @@ export function StorefrontChat({
             <Button
               type="submit"
               loading={busy}
-              disabled={!ready || (!text.trim() && !imageDataUrl) || name.trim().length < 2}
+              disabled={
+                !ready ||
+                (!text.trim() && !imageDataUrl) ||
+                name.trim().length < 2
+              }
               className="store-chat-send-btn"
             >
               <Send size={15} /> Send message

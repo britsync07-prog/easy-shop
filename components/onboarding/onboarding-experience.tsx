@@ -79,13 +79,12 @@ export default function OnboardingExperience({
   // Kept for backwards-compatible saved setup data; template selection has moved out of the launch path.
   const [templates] = useState<StoreTemplate[]>([]);
   const [pending, setPending] = useState(false);
-  const [loading, setLoading] = useState(enabled);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState("");
   const [resume, setResume] = useState("");
   const [checked, setChecked] = useState(false);
-  const [subdomainManuallyEdited, setSubdomainManuallyEdited] =
-    useState(false);
+  const [subdomainManuallyEdited, setSubdomainManuallyEdited] = useState(false);
   const [launchConsent, setLaunchConsent] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -179,42 +178,49 @@ export default function OnboardingExperience({
       new URLSearchParams(window.location.search).get("shop") ??
       rememberedShop();
     const metaOutcome = new URLSearchParams(window.location.search).get("meta");
-    if (id) {
-      service
-        .get(id, controller.signal)
-        .then((next) => {
-          if (active) {
-            accept(next);
-            if (metaOutcome === "connected")
-              setNotice(
-                "Facebook and Instagram are connected. Continue setting up your shop.",
-              );
-            if (metaOutcome === "no_pages")
-              setError(
-                new ApiError(
-                  400,
-                  "META_PAGE_REQUIRED",
-                  "Meta did not return an eligible Facebook Page. Choose a Page you manage, then try connecting again.",
-                ),
-              );
-            setStep(
-              next.shop.status === "launched"
-                ? 3
-                : next.shop.onboardingStep === "shop"
-                  ? 1
-                  : next.shop.onboardingStep === "products"
-                    ? 2
-                    : 3,
+    if (!id) {
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+    queueMicrotask(() => {
+      if (active) setLoading(true);
+    });
+    service
+      .get(id, controller.signal)
+      .then((next) => {
+        if (active) {
+          accept(next);
+          if (metaOutcome === "connected")
+            setNotice(
+              "Facebook and Instagram are connected. Continue setting up your shop.",
             );
-          }
-        })
-        .catch((e) => {
-          if (active) setError(e as ApiError);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    } else setLoading(false);
+          if (metaOutcome === "no_pages")
+            setError(
+              new ApiError(
+                400,
+                "META_PAGE_REQUIRED",
+                "Meta did not return an eligible Facebook Page. Choose a Page you manage, then try connecting again.",
+              ),
+            );
+          setStep(
+            next.shop.status === "launched"
+              ? 3
+              : next.shop.onboardingStep === "shop"
+                ? 1
+                : next.shop.onboardingStep === "products"
+                  ? 2
+                  : 3,
+          );
+        }
+      })
+      .catch((e) => {
+        if (active) setError(e as ApiError);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
       controller.abort();
@@ -268,6 +274,20 @@ export default function OnboardingExperience({
         return next;
       });
     }
+  }
+
+  function optionalText(value: string) {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
+  }
+
+  function issueFor(name: keyof typeof initial) {
+    return error?.issues.find((issue) => {
+      const path = issue.path.map(String);
+      if (path[0] === name) return true;
+      if (name === "productName" && path[0] === "name") return true;
+      return path[0] === "policyDefaults" && path[1] === name;
+    });
   }
 
   // Country selection with confirmation if dependent values were modified
@@ -337,7 +357,10 @@ export default function OnboardingExperience({
 
   function chooseProductImage(file?: File) {
     if (!file) return;
-    if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size > 7 * 1024 * 1024) {
+    if (
+      !/^image\/(png|jpeg|webp)$/i.test(file.type) ||
+      file.size > 7 * 1024 * 1024
+    ) {
       setError(
         new ApiError(
           400,
@@ -413,9 +436,15 @@ export default function OnboardingExperience({
             deliveryCharge: Number(values.deliveryCharge),
             returnDays: Number(values.returnDays),
             codAllowed: values.codAllowed === "true",
-            deliveryArea: values.deliveryArea.trim(),
-            deliveryEstimate: values.deliveryEstimate.trim(),
-            returnPolicy: values.returnPolicy.trim(),
+            ...(optionalText(values.deliveryArea)
+              ? { deliveryArea: optionalText(values.deliveryArea) }
+              : {}),
+            ...(optionalText(values.deliveryEstimate)
+              ? { deliveryEstimate: optionalText(values.deliveryEstimate) }
+              : {}),
+            ...(optionalText(values.returnPolicy)
+              ? { returnPolicy: optionalText(values.returnPolicy) }
+              : {}),
           },
         });
       else if (step === 2)
@@ -473,7 +502,8 @@ export default function OnboardingExperience({
           else if (iss.path[0] === "imageUrl")
             errMap.productImageUrl = "Add a valid product image.";
           else if (iss.path[0] === "description")
-            errMap.productDescription = "Add a product description of at least 10 characters.";
+            errMap.productDescription =
+              "Add a product description of at least 10 characters.";
         });
         if (Object.keys(errMap).length > 0) {
           setProductErrors(errMap);
@@ -499,15 +529,8 @@ export default function OnboardingExperience({
     } = {},
   ) {
     const customError = productErrors[name];
-    const issue = error?.issues.find(
-      (i) =>
-        i.path[0] === name || (name === "productName" && i.path[0] === "name"),
-    );
-    const errorMessage =
-      customError ||
-      (issue
-        ? humanizeProductError(issue.path, issue.message).message
-        : undefined);
+    const issue = issueFor(name);
+    const errorMessage = customError || (issue ? issue.message : undefined);
     const hasError = Boolean(errorMessage);
 
     return (
@@ -729,7 +752,8 @@ export default function OnboardingExperience({
                           })}
                           {addressPreview()}
                           <small className="field-hint">
-                            This creates your storefront URL, not your business location.
+                            This creates your storefront URL, not your business
+                            location.
                           </small>
                         </div>
 
@@ -868,17 +892,24 @@ export default function OnboardingExperience({
                           })}
                         </div>
                         <p className="setup-helper">
-                          Add at least one support contact. Customers need a way to reach the seller before ordering.
+                          Add at least one support contact. Customers need a way
+                          to reach the seller before ordering.
                         </p>
                         <div className="setup-field-grid">
                           {field("deliveryArea", "Where you deliver", {
+                            required: false,
                             minLength: 2,
                             maxLength: 200,
                           })}
-                          {field("deliveryEstimate", "Estimated delivery time", {
-                            minLength: 2,
-                            maxLength: 200,
-                          })}
+                          {field(
+                            "deliveryEstimate",
+                            "Estimated delivery time",
+                            {
+                              required: false,
+                              minLength: 2,
+                              maxLength: 200,
+                            },
+                          )}
                           {field("deliveryCharge", "Delivery charge", {
                             type: "number",
                             min: 0,
@@ -893,19 +924,36 @@ export default function OnboardingExperience({
                           })}
                         </div>
                         <div className="setup-field">
-                          <label htmlFor="setup-returnPolicy">Returns and refunds policy</label>
+                          <label htmlFor="setup-returnPolicy">
+                            Returns and refunds policy
+                          </label>
                           <textarea
                             id="setup-returnPolicy"
                             name="returnPolicy"
                             value={values.returnPolicy}
-                            onChange={(event) => change("returnPolicy", event.target.value)}
+                            onChange={(event) =>
+                              change("returnPolicy", event.target.value)
+                            }
                             minLength={10}
                             maxLength={5000}
-                            required
-                            aria-invalid={Boolean(error?.issues.find((issue) => issue.path[0] === "policyDefaults"))}
+                            aria-invalid={Boolean(issueFor("returnPolicy"))}
+                            aria-describedby={
+                              issueFor("returnPolicy")
+                                ? "returnPolicy-issue"
+                                : undefined
+                            }
                           />
+                          {issueFor("returnPolicy") && (
+                            <small
+                              id="returnPolicy-issue"
+                              className="setup-field-error"
+                            >
+                              {issueFor("returnPolicy")!.message}
+                            </small>
+                          )}
                           <small className="field-hint">
-                            Explain when customers can return an item and how to request a refund.
+                            Explain when customers can return an item and how to
+                            request a refund.
                           </small>
                         </div>
                         <label className="setup-check">
@@ -919,7 +967,8 @@ export default function OnboardingExperience({
                           Cash on delivery allowed
                         </label>
                         <p className="setup-helper">
-                          Cash on delivery is the available checkout method. Online payments can be connected later from settings.
+                          Cash on delivery is the available checkout method.
+                          Online payments can be connected later from settings.
                         </p>
                       </>
                     )}
@@ -954,41 +1003,60 @@ export default function OnboardingExperience({
                           maxLength: 160,
                         })}
                         <div className="setup-field">
-                          <label htmlFor="setup-productImage">Primary product image</label>
+                          <label htmlFor="setup-productImage">
+                            Primary product image
+                          </label>
                           <input
                             id="setup-productImage"
                             name="productImage"
                             type="file"
                             accept="image/png,image/jpeg,image/webp"
-                            onChange={(event) => chooseProductImage(event.target.files?.[0])}
+                            onChange={(event) =>
+                              chooseProductImage(event.target.files?.[0])
+                            }
                             required={!values.productImageUrl}
-                            aria-invalid={Boolean(productErrors.productImageUrl)}
+                            aria-invalid={Boolean(
+                              productErrors.productImageUrl,
+                            )}
                             aria-describedby="product-image-help"
                           />
                           <small id="product-image-help" className="field-hint">
-                            PNG, JPG, or WebP up to 7 MB. This is the image customers see first.
+                            PNG, JPG, or WebP up to 7 MB. This is the image
+                            customers see first.
                           </small>
                           {productErrors.productImageUrl && (
-                            <small className="setup-field-error">{productErrors.productImageUrl}</small>
+                            <small className="setup-field-error">
+                              {productErrors.productImageUrl}
+                            </small>
                           )}
                         </div>
                         <div className="setup-field">
-                          <label htmlFor="setup-productDescription">Product description</label>
+                          <label htmlFor="setup-productDescription">
+                            Product description
+                          </label>
                           <textarea
                             id="setup-productDescription"
                             name="productDescription"
                             value={values.productDescription}
-                            onChange={(event) => change("productDescription", event.target.value)}
+                            onChange={(event) =>
+                              change("productDescription", event.target.value)
+                            }
                             minLength={10}
                             maxLength={5000}
                             required
-                            aria-invalid={Boolean(productErrors.productDescription)}
+                            aria-invalid={Boolean(
+                              productErrors.productDescription,
+                            )}
                           />
                           <small className="field-hint">
-                            Describe what the customer receives, key material or size details, and anything important before purchase.
+                            Describe what the customer receives, key material or
+                            size details, and anything important before
+                            purchase.
                           </small>
                           {productErrors.productDescription && (
-                            <small className="setup-field-error">{productErrors.productDescription}</small>
+                            <small className="setup-field-error">
+                              {productErrors.productDescription}
+                            </small>
                           )}
                         </div>
                         <div className="setup-field-grid">
@@ -1010,7 +1078,9 @@ export default function OnboardingExperience({
                           })}
                         </div>
                         <p className="setup-helper">
-                          This creates a default variant and opening stock. You can add more photos, variants, and delivery details from Products after launch.
+                          This creates a default variant and opening stock. You
+                          can add more photos, variants, and delivery details
+                          from Products after launch.
                         </p>
                       </>
                     )}
@@ -1068,7 +1138,9 @@ export default function OnboardingExperience({
                           </div>
                           <div>
                             <dt>Storefront URL</dt>
-                            <dd>{storefrontDisplayUrl(state.shop.subdomain)}</dd>
+                            <dd>
+                              {storefrontDisplayUrl(state.shop.subdomain)}
+                            </dd>
                           </div>
                           <div>
                             <dt>Catalog</dt>
@@ -1085,7 +1157,11 @@ export default function OnboardingExperience({
                           <div>
                             <dt>Delivery</dt>
                             <dd>
-                              {state.shop.policyDefaults.deliveryArea ?? "Not set"} · {state.shop.policyDefaults.deliveryEstimate ?? "Not set"}
+                              {state.shop.policyDefaults.deliveryArea ??
+                                "Not set"}{" "}
+                              ·{" "}
+                              {state.shop.policyDefaults.deliveryEstimate ??
+                                "Not set"}
                             </dd>
                           </div>
                         </dl>
@@ -1140,8 +1216,8 @@ export default function OnboardingExperience({
                           : step === 3
                             ? "Launch storefront"
                             : step === 0
-                                ? "Create shop"
-                                : "Save & continue"}
+                              ? "Create shop"
+                              : "Save & continue"}
                         <ArrowRight size={15} />
                       </button>
                     </div>

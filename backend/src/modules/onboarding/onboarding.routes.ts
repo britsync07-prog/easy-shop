@@ -16,6 +16,27 @@ function parse<T extends ZodTypeAny>(schema: T, value: unknown) {
   return schema.parse(value) as T["_output"];
 }
 
+function validationMessage(path: PropertyKey[]) {
+  const field = path.map(String).join(".");
+  const messages: Record<string, string> = {
+    shopName: "Enter a shop name with at least 2 characters.",
+    subdomain: "Enter a website address with at least 3 letters or numbers.",
+    category: "Choose a business category.",
+    country: "Choose a country.",
+    currency: "Choose a currency.",
+    language: "Choose a customer language.",
+    "policyDefaults.deliveryArea": "Enter where you deliver, using at least 2 characters.",
+    "policyDefaults.deliveryEstimate": "Enter an estimated delivery time, using at least 2 characters.",
+    "policyDefaults.returnPolicy": "Explain your returns policy in at least 10 characters.",
+    name: "Enter a product name with at least 2 characters.",
+    price: "Enter a valid price greater than 0.",
+    stock: "Enter a whole opening-stock quantity of 0 or more.",
+    imageUrl: "Add a valid product image URL.",
+    description: "Describe the product in at least 10 characters.",
+  };
+  return messages[field] ?? "Check this field and try again.";
+}
+
 function handleError(error: unknown) {
   if (error instanceof OnboardingError) {
     return {
@@ -29,8 +50,11 @@ function handleError(error: unknown) {
       statusCode: 400,
       body: {
         code: "VALIDATION_ERROR",
-        message: "Request validation failed.",
-        issues: error.issues,
+        message: "Review the highlighted fields and try again.",
+        issues: error.issues.map((issue) => ({
+          path: issue.path.map((segment) => String(segment)),
+          message: validationMessage(issue.path),
+        })),
       },
     };
   }

@@ -569,7 +569,9 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .product-image-slot-card.slot-required {
   border-color: var(--brand-secondary, #2d5b75);
@@ -659,7 +661,9 @@
   text-align: center;
   cursor: pointer;
   background: var(--surface-secondary, #fafafa);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 .slot-dropzone:hover {
   border-color: var(--brand, #447794);

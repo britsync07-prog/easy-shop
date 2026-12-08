@@ -2,11 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import {
-  Layers2,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { Layers2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { releaseNavigation } from "@/config/navigation";
 import { duration, ease } from "@/config/motion";
 import { IconButton } from "@/components/ui/button";

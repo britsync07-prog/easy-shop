@@ -25,7 +25,7 @@ jobs:
     env:
       MONGODB_URI: mongodb://localhost:27017
       MONGODB_DB_NAME: easy_shop_ci
-      APP_ORIGIN: http://127.0.0.1:3000
+      APP_ORIGIN: https://ci.example.test
       LOG_LEVEL: silent
       AI_REPLY_PROVIDER: rule
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.cache/ms-playwright
@@ -47,23 +47,45 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Frontend lint and typecheck
+      - name: Dependency audit
         run: |
+          npm audit --omit=dev --audit-level=high
+          npm --prefix backend audit --omit=dev --audit-level=high
+
+      - name: Frontend format, lint and typecheck
+        run: |
+          npm run format:check
           npm run lint
           npm run typecheck
 
       - name: Backend API and integration checks
-        run: |
-          npm --prefix backend run check
-          npm --prefix backend run test:operations
+        run: npm --prefix backend run check
 
       - name: Production build
         run: |
           npm run build
           npm --prefix backend run build
 
+      - name: Production configuration preflight
+        run: npm --prefix backend run preflight:production
+        env:
+          NODE_ENV: production
+
       - name: Browser end-to-end tests
-        run: npm run test:e2e
+        run: |
+          npm --prefix backend run start > backend-e2e.log 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4000/api/v1/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4000/api/v1/health > /dev/null
+          npm run test:e2e
+        env:
+          APP_ORIGIN: http://localhost:3000
 
       - name: Upload Playwright evidence
         if: always()

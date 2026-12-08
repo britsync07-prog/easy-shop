@@ -22,7 +22,7 @@ export function storefrontUrl(
   const query =
     typeof search === "string"
       ? search.replace(/^\?/, "")
-      : search?.toString() ?? "";
+      : (search?.toString() ?? "");
   const suffix = `${normalizedPath}${query ? `?${query}` : ""}`;
   const domain = rootDomain();
 

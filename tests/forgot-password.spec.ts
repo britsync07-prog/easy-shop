@@ -17,13 +17,19 @@ test.describe("Forgot Password & OTP Workflow Verification", () => {
     await page.getByLabel("Your name", { exact: true }).fill("Test Merchant");
     await page.getByLabel("Email address", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(initialPassword);
-    await page.getByLabel("Confirm password", { exact: true }).fill(initialPassword);
-    await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await page
+      .getByLabel("Confirm password", { exact: true })
+      .fill(initialPassword);
+    await page
+      .getByRole("button", { name: "Create account", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/onboarding/, { timeout: 60000 });
 
     // 2. Navigate to /login to test Forgot Password
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Welcome back." })).toBeVisible({
+    await expect(
+      page.getByRole("heading", { name: "Welcome back." }),
+    ).toBeVisible({
       timeout: 15000,
     });
 
@@ -36,8 +42,12 @@ test.describe("Forgot Password & OTP Workflow Verification", () => {
     await expect(
       page.getByRole("heading", { name: "Forgot password?" }),
     ).toBeVisible();
-    await expect(page.locator(".auth-step-kicker")).toHaveText("Account recovery");
-    await expect(page.getByText("Codes are valid for 10 minutes.")).toBeVisible();
+    await expect(page.locator(".auth-step-kicker")).toHaveText(
+      "Account recovery",
+    );
+    await expect(
+      page.getByText("Codes are valid for 10 minutes."),
+    ).toBeVisible();
 
     // Test validation on invalid email
     const emailInput = page.getByLabel("Email address", { exact: true });
@@ -63,7 +73,9 @@ test.describe("Forgot Password & OTP Workflow Verification", () => {
       page.getByRole("heading", { name: "Check your email" }),
     ).toBeVisible({ timeout: 15000 });
     await expect(page.locator(".auth-step-kicker")).toHaveText("Step 2 of 3");
-    await expect(page.getByText("The code is valid for 10 minutes.")).toBeVisible();
+    await expect(
+      page.getByText("The code is valid for 10 minutes."),
+    ).toBeVisible();
     await expect(page.getByText(email)).toBeVisible();
 
     // Verify 1-minute countdown timer is active on resend button
@@ -102,7 +114,9 @@ test.describe("Forgot Password & OTP Workflow Verification", () => {
     expect(rateLimitRes.status()).toBe(429);
     const rateLimitData = await rateLimitRes.json();
     expect(rateLimitData.code).toBe("RATE_LIMITED");
-    expect(rateLimitData.message).toMatch(/Please wait \d+ seconds before requesting a new code\./);
+    expect(rateLimitData.message).toMatch(
+      /Please wait \d+ seconds before requesting a new code\./,
+    );
 
     // 8. Submit the valid OTP
     await otpInput.fill(validOtp!);
@@ -116,7 +130,9 @@ test.describe("Forgot Password & OTP Workflow Verification", () => {
 
     // Test password validation (< 12 characters)
     const newPassInput = page.getByLabel("New password", { exact: true });
-    const confirmInput = page.getByLabel("Confirm new password", { exact: true });
+    const confirmInput = page.getByLabel("Confirm new password", {
+      exact: true,
+    });
     await newPassInput.fill("short");
     await confirmInput.fill("short");
     await page.getByRole("button", { name: /Update password/ }).click();
