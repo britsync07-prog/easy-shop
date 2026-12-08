@@ -414,7 +414,7 @@ export class OnboardingService {
             shopId,
             name: input.name,
             ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
-            images: [input.imageUrl],
+            images: input.imageUrl ? [input.imageUrl] : [],
             description: input.description,
             slug: normalizeSubdomain(input.name),
             status: "active",
